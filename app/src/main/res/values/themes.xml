@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.NativeOutreachLab" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

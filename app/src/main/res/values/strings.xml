@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Outreach Lab</string>
+    <string name="floating_button_desc">Paste rich-text email at cursor</string>
+    <string name="accessibility_service_description">Used only when you enable Floating Paste &amp; Auto-Clicker inside Settings: triggers Paste at your focused editor cursor and dispatches automated taps at your chosen Target coordinates.</string>
+</resources>

@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/barRoot"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bar_pill_bg"
+    android:elevation="8dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="4dp">
+
+    <FrameLayout
+        android:id="@+id/btnFloatingPaste"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:background="@drawable/overlay_button_bg"
+        android:clickable="true"
+        android:contentDescription="@string/floating_button_desc"
+        android:elevation="4dp"
+        android:focusable="false">
+
+        <ImageView
+            android:id="@+id/ivPasteIcon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/floating_button_desc"
+            android:src="@drawable/ic_paste" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/autoClickerControls"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp">
+
+        <ImageButton
+            android:id="@+id/btnPlayPause"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Play or Pause"
+            android:focusable="false"
+            android:src="@drawable/ic_play" />
+
+        <ImageButton
+            android:id="@+id/btnStop"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Stop"
+            android:focusable="false"
+            android:src="@drawable/ic_stop" />
+
+        <ImageButton
+            android:id="@+id/btnToggleTargets"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Show or hide click targets"
+            android:focusable="false"
+            android:src="@drawable/ic_target" />
+
+        <ImageButton
+            android:id="@+id/btnSync"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Sync wait durations"
+            android:focusable="false"
+            android:src="@drawable/ic_sync" />
+
+        <LinearLayout
+            android:id="@+id/statusStack"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="4dp">
+
+            <TextView
+                android:id="@+id/tvCycleBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="0/5"
+                android:textColor="#E2E8F0"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvDurationBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="monospace"
+                android:maxWidth="84dp"
+                android:singleLine="true"
+                android:text="700ms·800ms·2s"
+                android:textColor="#38BDF8"
+                android:textSize="8sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvDragHandle"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:gravity="center"
+            android:paddingHorizontal="5dp"
+            android:text="⋮⋮"
+            android:textColor="#94A3B8"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>
