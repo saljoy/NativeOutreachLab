@@ -5,6 +5,7 @@ import android.os.Build
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +18,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,6 +40,7 @@ import com.midey.outreachlab.ui.components.CollapsibleSubSection
 import com.midey.outreachlab.ui.components.CompactButton
 import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.FilterPillButton
+import com.midey.outreachlab.ui.components.GlowProgressBar
 import com.midey.outreachlab.ui.components.MonoBadge
 import com.midey.outreachlab.ui.theme.ACCENT_PRESETS
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
@@ -60,6 +64,12 @@ fun SettingsDrawerSheet(
 ) {
     val p = LocalGlowPalette.current
     var expandedIdx by remember(initialExpandedSection) { mutableStateOf(initialExpandedSection) }
+    var workspaceGroupExpanded by remember(initialExpandedSection) {
+        mutableStateOf(initialExpandedSection == null || initialExpandedSection in 1..6)
+    }
+    var appSettingsGroupExpanded by remember(initialExpandedSection) {
+        mutableStateOf(initialExpandedSection == null || initialExpandedSection >= 7)
+    }
     fun toggle(i: Int) { expandedIdx = if (expandedIdx == i) null else i }
 
     ModalDrawerSheet(
@@ -106,221 +116,257 @@ fun SettingsDrawerSheet(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "OUTREACH WORKSPACE",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = p.sky,
-                    modifier = Modifier.padding(horizontal = 2.dp)
+                DrawerMajorGroupHeader(
+                    title = "OUTREACH WORKSPACE",
+                    badge = "6 tools",
+                    expanded = workspaceGroupExpanded,
+                    onToggle = { workspaceGroupExpanded = !workspaceGroupExpanded }
                 )
 
-                // 1. Campaign, Send Mode & Batch Limit
-                CollapsibleSubSection(
-                    title = "1. Campaign & Send Mode",
-                    expanded = expandedIdx == 1,
-                    onToggle = { toggle(1) },
-                    badge = state.activeCampaign.name
-                ) {
+                AnimatedVisibility(visible = workspaceGroupExpanded) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (state.isBusyOperation) {
-                            Text(
-                                text = state.busyOperationLabel.ifBlank { "Working…" },
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                color = p.sky
-                            )
-                            val frac = state.busyOperationFraction
-                            if (frac != null) {
-                                LinearProgressIndicator(progress = frac.coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth())
-                            } else {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        // 1. Campaign, Send Mode & Batch Limit
+                        CollapsibleSubSection(
+                            title = "1. Campaign & Send Mode",
+                            expanded = expandedIdx == 1,
+                            onToggle = { toggle(1) },
+                            badge = state.activeCampaign.name
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (state.isBusyOperation) {
+                                    Text(
+                                        text = state.busyOperationLabel.ifBlank { "Working…" },
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        color = p.sky
+                                    )
+                                    GlowProgressBar(progress = state.busyOperationFraction)
+                                }
+                                CampaignSwitcherBar(vm = vm, state = state)
+                                UseHtmlTemplateToggle(htmlMode = state.htmlMode, onToggle = { vm.setHtmlMode(it) })
+                                Divider(color = p.borderSubtle)
+                                Text(
+                                    text = "Send Limit (${state.sendLimit.sentInBatch} / ${state.sendLimit.limitCount})",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = p.amber
+                                )
+                                SendLimitContent(vm = vm, state = state)
                             }
                         }
-                        CampaignSwitcherBar(vm = vm, state = state)
-                        UseHtmlTemplateToggle(htmlMode = state.htmlMode, onToggle = { vm.setHtmlMode(it) })
-                        Divider(color = p.borderSubtle)
-                        Text(
-                            text = "Send Limit (${state.sendLimit.sentInBatch} / ${state.sendLimit.limitCount})",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = p.amber
-                        )
-                        SendLimitContent(vm = vm, state = state)
+
+                        // 2. Queue & Filters
+                        CollapsibleSubSection(
+                            title = "2. Queue & Filters",
+                            expanded = expandedIdx == 2,
+                            onToggle = { toggle(2) },
+                            badge = "${state.totalPendingCount} pending · ${state.totalProcessedCount} done"
+                        ) {
+                            QueueAndFiltersContent(vm = vm, state = state)
+                        }
+
+                        // 3. Test Sandbox
+                        CollapsibleSubSection(
+                            title = "3. Test Sandbox",
+                            expanded = expandedIdx == 3,
+                            onToggle = { toggle(3) },
+                            badge = "Does not advance queue"
+                        ) {
+                            TestSandboxContent(vm = vm, state = state)
+                        }
+
+                        // 4. Active Template & Rotation
+                        val activeTplName = state.templates.firstOrNull { it.id == state.activeTemplateId }?.name
+                        CollapsibleSubSection(
+                            title = "4. Active Template & Rotation",
+                            expanded = expandedIdx == 4,
+                            onToggle = { toggle(4) },
+                            badge = activeTplName
+                        ) {
+                            ActiveTemplateRotationBlock(vm = vm, state = state)
+                        }
+
+                        // 5. Look up by email
+                        CollapsibleSubSection("5. Look up by email", expandedIdx == 5, { toggle(5) }) {
+                            LeadLookupContent(state = state, onToast = { vm.showToast(it) })
+                        }
+
+                        // 6. Spam & Link Health
+                        CollapsibleSubSection("6. Spam & Link Health", expandedIdx == 6, { toggle(6) }) {
+                            val subTxt = vm.subjectField.collectAsState().value.text
+                            val bodyTxt = if (state.htmlMode) {
+                                vm.htmlCodeField.collectAsState().value.text
+                            } else {
+                                vm.plainBodyField.collectAsState().value.text
+                            }
+                            SpamLinkHealthContent(vm = vm, state = state, subject = subTxt, body = bodyTxt)
+                        }
                     }
-                }
-
-                // 2. Queue & Filters
-                CollapsibleSubSection(
-                    title = "2. Queue & Filters",
-                    expanded = expandedIdx == 2,
-                    onToggle = { toggle(2) },
-                    badge = "${state.totalPendingCount} pending · ${state.totalProcessedCount} done"
-                ) {
-                    QueueAndFiltersContent(vm = vm, state = state)
-                }
-
-                // 3. Test Sandbox
-                CollapsibleSubSection(
-                    title = "3. Test Sandbox",
-                    expanded = expandedIdx == 3,
-                    onToggle = { toggle(3) },
-                    badge = "Does not advance queue"
-                ) {
-                    TestSandboxContent(vm = vm, state = state)
-                }
-
-                // 4. Active Template & Rotation
-                val activeTplName = state.templates.firstOrNull { it.id == state.activeTemplateId }?.name
-                CollapsibleSubSection(
-                    title = "4. Active Template & Rotation",
-                    expanded = expandedIdx == 4,
-                    onToggle = { toggle(4) },
-                    badge = activeTplName
-                ) {
-                    ActiveTemplateRotationBlock(vm = vm, state = state)
-                }
-
-                // 5. Look up by email
-                CollapsibleSubSection("5. Look up by email", expandedIdx == 5, { toggle(5) }) {
-                    LeadLookupContent(state = state, onToast = { vm.showToast(it) })
-                }
-
-                // 6. Spam & Link Health
-                CollapsibleSubSection("6. Spam & Link Health", expandedIdx == 6, { toggle(6) }) {
-                    val subTxt = vm.subjectField.collectAsState().value.text
-                    val bodyTxt = if (state.htmlMode) {
-                        vm.htmlCodeField.collectAsState().value.text
-                    } else {
-                        vm.plainBodyField.collectAsState().value.text
-                    }
-                    SpamLinkHealthContent(vm = vm, state = state, subject = subTxt, body = bodyTxt)
                 }
 
                 Divider(color = p.borderSubtle, modifier = Modifier.padding(vertical = 4.dp))
-                Text(
-                    text = "APP & SETTINGS",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = p.sky,
-                    modifier = Modifier.padding(horizontal = 2.dp)
+                DrawerMajorGroupHeader(
+                    title = "APP & SETTINGS",
+                    badge = "15 modules",
+                    expanded = appSettingsGroupExpanded,
+                    onToggle = { appSettingsGroupExpanded = !appSettingsGroupExpanded }
                 )
 
-                // 7. Notifications
-                CollapsibleSubSection("7. Notifications", expandedIdx == 7, { toggle(7) }) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Show or mute all success, error & info popups",
-                            fontSize = 12.sp,
-                            color = p.textPrimary,
-                            modifier = Modifier.weight(1f).padding(end = 8.dp)
-                        )
-                        Switch(checked = state.notificationsEnabled, onCheckedChange = { vm.setNotificationsEnabled(it) })
-                    }
-                }
-
-                // 8. Your Profile & Lock
-                CollapsibleSubSection("8. Your Profile & Lock", expandedIdx == 8, { toggle(8) }) {
-                    DrawerProfileSection(vm, state, onOpenVictoryCard, onOpenDisclaimer, onCloseDrawer)
-                }
-
-                // 9. Templates
-                CollapsibleSubSection("9. Templates (${state.templates.size})", expandedIdx == 9, { toggle(9) }) {
-                    DrawerTemplatesSection(vm, state)
-                }
-
-                // 10. Lead List / CSV
-                CollapsibleSubSection("10. Lead List / CSV", expandedIdx == 10, { toggle(10) }) {
-                    DrawerLeadIngestSection(vm, state, onPickLeadFile)
-                }
-
-                // 11. AI Provider & Keys
-                CollapsibleSubSection("11. AI Provider & Keys", expandedIdx == 11, { toggle(11) }, badge = state.activeProvider.label) {
-                    DrawerAiProviderSection(vm, state)
-                }
-
-                // 12. Prompt Settings
-                CollapsibleSubSection("12. Prompt Settings", expandedIdx == 12, { toggle(12) }) {
-                    DrawerPromptSettingsSection(vm, state)
-                }
-
-                // 13. Appearance
-                CollapsibleSubSection("13. Appearance", expandedIdx == 13, { toggle(13) }) {
-                    DrawerAppearanceSection(vm, state)
-                }
-
-                // 14. Homepage Layout
-                CollapsibleSubSection("14. Homepage Layout", expandedIdx == 14, { toggle(14) }) {
-                    DrawerLayoutSection(vm, state)
-                }
-
-                // 15. Backup & Migrate
-                CollapsibleSubSection("15. Backup & Migrate", expandedIdx == 15, { toggle(15) }) {
+                AnimatedVisibility(visible = appSettingsGroupExpanded) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (state.isBusyOperation) {
-                            Text(
-                                text = state.busyOperationLabel.ifBlank { "Processing backup…" },
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                color = p.sky
-                            )
-                            val frac = state.busyOperationFraction
-                            if (frac != null) {
-                                LinearProgressIndicator(progress = frac.coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth())
-                            } else {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        // 7. Notifications
+                        CollapsibleSubSection("7. Notifications", expandedIdx == 7, { toggle(7) }) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Show or mute all success, error & info popups",
+                                    fontSize = 12.sp,
+                                    color = p.textPrimary,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
+                                Switch(checked = state.notificationsEnabled, onCheckedChange = { vm.setNotificationsEnabled(it) })
                             }
                         }
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            CompactOutlinedButton("Export .json", enabled = !state.isBusyOperation, onClick = onBackupExport)
-                            CompactOutlinedButton("Restore .json", enabled = !state.isBusyOperation, onClick = onBackupRestore)
+
+                        // 8. Your Profile & Lock
+                        CollapsibleSubSection("8. Your Profile & Lock", expandedIdx == 8, { toggle(8) }) {
+                            DrawerProfileSection(vm, state, onOpenVictoryCard, onOpenDisclaimer, onCloseDrawer)
+                        }
+
+                        // 9. Templates
+                        CollapsibleSubSection("9. Templates (${state.templates.size})", expandedIdx == 9, { toggle(9) }) {
+                            DrawerTemplatesSection(vm, state)
+                        }
+
+                        // 10. Lead List / CSV
+                        CollapsibleSubSection("10. Lead List / CSV", expandedIdx == 10, { toggle(10) }) {
+                            DrawerLeadIngestSection(vm, state, onPickLeadFile)
+                        }
+
+                        // 11. AI Provider & Keys
+                        CollapsibleSubSection("11. AI Provider & Keys", expandedIdx == 11, { toggle(11) }, badge = state.activeProvider.label) {
+                            DrawerAiProviderSection(vm, state)
+                        }
+
+                        // 12. Prompt Settings
+                        CollapsibleSubSection("12. Prompt Settings", expandedIdx == 12, { toggle(12) }) {
+                            DrawerPromptSettingsSection(vm, state)
+                        }
+
+                        // 13. Appearance
+                        CollapsibleSubSection("13. Appearance", expandedIdx == 13, { toggle(13) }) {
+                            DrawerAppearanceSection(vm, state)
+                        }
+
+                        // 14. Homepage Layout
+                        CollapsibleSubSection("14. Homepage Layout", expandedIdx == 14, { toggle(14) }) {
+                            DrawerLayoutSection(vm, state)
+                        }
+
+                        // 15. Backup & Migrate
+                        CollapsibleSubSection("15. Backup & Migrate", expandedIdx == 15, { toggle(15) }) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (state.isBusyOperation) {
+                                    Text(
+                                        text = state.busyOperationLabel.ifBlank { "Processing backup…" },
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        color = p.sky
+                                    )
+                                    GlowProgressBar(progress = state.busyOperationFraction)
+                                }
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    CompactOutlinedButton("Export .json", enabled = !state.isBusyOperation, onClick = onBackupExport)
+                                    CompactOutlinedButton("Restore .json", enabled = !state.isBusyOperation, onClick = onBackupRestore)
+                                }
+                            }
+                        }
+
+                        // 16. Merge CSV Files
+                        CollapsibleSubSection("16. Merge CSV Files", expandedIdx == 16, { toggle(16) }) {
+                            DrawerMergeCsvSection(vm)
+                        }
+
+                        // 17. Split CSV/Excel
+                        CollapsibleSubSection("17. Split CSV / Excel", expandedIdx == 17, { toggle(17) }) {
+                            DrawerSplitCsvSection(vm, state)
+                        }
+
+                        // 18. Dedupe & Validation
+                        CollapsibleSubSection("18. Dedupe & Validation", expandedIdx == 18, { toggle(18) }) {
+                            DrawerDedupeValidationSection(vm, state)
+                        }
+
+                        // 19. Upcoming Leads Preview
+                        CollapsibleSubSection("19. Upcoming Leads Preview", expandedIdx == 19, { toggle(19) }) {
+                            DrawerUpcomingSection(vm, state)
+                        }
+
+                        // 20. Request Feature / Report Bug
+                        CollapsibleSubSection("20. Request Feature / Report Bug", expandedIdx == 20, { toggle(20) }) {
+                            DrawerFeedbackSection(vm)
+                        }
+
+                        // 21. Floating Paste & Auto-Clicker
+                        CollapsibleSubSection("21. Floating Paste & Auto-Clicker", expandedIdx == 21, { toggle(21) }) {
+                            DrawerFloatingPasteSection(vm)
                         }
                     }
-                }
-
-                // 16. Merge CSV Files
-                CollapsibleSubSection("16. Merge CSV Files", expandedIdx == 16, { toggle(16) }) {
-                    DrawerMergeCsvSection(vm)
-                }
-
-                // 17. Split CSV/Excel
-                CollapsibleSubSection("17. Split CSV / Excel", expandedIdx == 17, { toggle(17) }) {
-                    DrawerSplitCsvSection(vm, state)
-                }
-
-                // 18. Dedupe & Validation
-                CollapsibleSubSection("18. Dedupe & Validation", expandedIdx == 18, { toggle(18) }) {
-                    DrawerDedupeValidationSection(vm, state)
-                }
-
-                // 19. Upcoming Leads Preview
-                CollapsibleSubSection("19. Upcoming Leads Preview", expandedIdx == 19, { toggle(19) }) {
-                    DrawerUpcomingSection(vm, state)
-                }
-
-                // 20. Request Feature / Report Bug
-                CollapsibleSubSection("20. Request Feature / Report Bug", expandedIdx == 20, { toggle(20) }) {
-                    DrawerFeedbackSection(vm)
-                }
-
-                // 21. Floating Paste & Auto-Clicker
-                CollapsibleSubSection("21. Floating Paste & Auto-Clicker", expandedIdx == 21, { toggle(21) }) {
-                    DrawerFloatingPasteSection(vm)
                 }
 
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun DrawerMajorGroupHeader(
+    title: String,
+    badge: String,
+    expanded: Boolean,
+    onToggle: () -> Unit
+) {
+    val p = LocalGlowPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(p.surface2)
+            .border(1.dp, if (expanded) p.sky.copy(alpha = 0.45f) else p.borderSubtle, RoundedCornerShape(10.dp))
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(
+                text = title,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = p.sky
+            )
+            MonoBadge(badge, p.sky)
+        }
+        Icon(
+            imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+            tint = p.sky,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
@@ -499,7 +545,7 @@ private fun DrawerLeadIngestSection(
         }
         if (state.isParsingFile) {
             Text(state.parseProgressLabel, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.sky)
-            LinearProgressIndicator(progress = state.parseProgressFraction, modifier = Modifier.fillMaxWidth())
+            GlowProgressBar(progress = state.parseProgressFraction)
         }
         if (camp.headers.isNotEmpty()) {
             var emailMenu by remember { mutableStateOf(false) }
@@ -683,12 +729,7 @@ private fun DrawerAiProviderSection(vm: OutreachViewModel, state: WorkspaceUiSta
                 fontSize = 11.sp,
                 color = p.sky
             )
-            val frac = state.aiKeyProgressFraction
-            if (frac != null) {
-                LinearProgressIndicator(progress = frac.coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth())
-            } else {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
+            GlowProgressBar(progress = state.aiKeyProgressFraction)
         }
     }
 
@@ -904,12 +945,7 @@ private fun DrawerMergeCsvSection(vm: OutreachViewModel) {
         Text("Files staged: ${cachedTables.size} (${cachedTables.sumOf { it.second.rows.size }} total rows)", fontSize = 11.sp, color = p.textMuted)
         if (isMerging) {
             Text(mergeProgressLabel, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.sky)
-            val frac = mergeProgressFraction
-            if (frac != null) {
-                LinearProgressIndicator(progress = frac.coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth())
-            } else {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
+            GlowProgressBar(progress = mergeProgressFraction)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CompactOutlinedButton("Add files", enabled = !isMerging, onClick = { addPicker.launch("*/*") })
@@ -981,7 +1017,7 @@ private fun DrawerSplitCsvSection(vm: OutreachViewModel, state: WorkspaceUiState
         OutlinedTextField(value = prefix, onValueChange = { prefix = it }, label = { Text("Output prefix") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         LayoutToggle("Repeat header row in every file", repeatHeader) { repeatHeader = it }
         if (progressText.isNotBlank()) {
-            LinearProgressIndicator(progress = progressFraction.coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth())
+            GlowProgressBar(progress = progressFraction.coerceIn(0f, 1f))
             Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(progressText, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.sky)
                 CompactOutlinedButton("Cancel", textColor = p.error, onClick = { cancelFlag = true })
@@ -1027,14 +1063,10 @@ private fun DrawerDedupeValidationSection(vm: OutreachViewModel, state: Workspac
                 (parts[0]!! / parts[1]!!).coerceIn(0f, 1f)
             } else null
             Text("Checking DNS MX/A: ${state.validityProgress}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.sky)
-            if (frac != null) {
-                LinearProgressIndicator(progress = frac, modifier = Modifier.fillMaxWidth())
-            } else {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
+            GlowProgressBar(progress = frac)
         } else if (state.isBusyOperation) {
             Text(state.busyOperationLabel.ifBlank { "Updating lead history…" }, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.sky)
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            GlowProgressBar(progress = null)
         }
         FlowRow(
             modifier = Modifier.fillMaxWidth(),

@@ -29,6 +29,7 @@ import com.midey.outreachlab.ui.components.CollapsibleSubSection
 import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.FilterPillButton
 import com.midey.outreachlab.ui.components.GlowCard
+import com.midey.outreachlab.ui.components.GlowProgressBar
 import com.midey.outreachlab.ui.components.MonoBadge
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.utils.AiClients
@@ -237,10 +238,9 @@ fun AIOutreachPanel(
                         fontSize = 10.sp,
                         color = p.sky
                     )
-                    LinearProgressIndicator(
+                    GlowProgressBar(
                         color = p.sky,
-                        trackColor = p.surface1,
-                        modifier = Modifier.fillMaxWidth()
+                        trackColor = p.surface1
                     )
                 }
             }

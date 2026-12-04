@@ -33,6 +33,7 @@ import com.midey.outreachlab.data.RowState
 import com.midey.outreachlab.ui.components.ActionButton
 import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.GlowCard
+import com.midey.outreachlab.ui.components.GlowProgressBar
 import com.midey.outreachlab.ui.components.MonoBadge
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.ui.theme.parseHexColorOrNull
@@ -303,10 +304,11 @@ fun NextRowPreviewSection(
                             )
                         }
                         if (isPreviewWebLoading) {
-                            LinearProgressIndicator(
+                            GlowProgressBar(
+                                height = 2.5.dp,
                                 color = p.sky,
                                 trackColor = Color.Transparent,
-                                modifier = Modifier.fillMaxWidth().height(2.5.dp).align(Alignment.TopCenter)
+                                modifier = Modifier.align(Alignment.TopCenter)
                             )
                         }
                     }

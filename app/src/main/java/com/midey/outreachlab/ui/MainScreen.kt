@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.midey.outreachlab.data.RowState
 import com.midey.outreachlab.ui.components.ConfettiOverlay
+import com.midey.outreachlab.ui.components.GlowProgressBar
 import com.midey.outreachlab.ui.components.ToastHostBanner
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.ui.theme.parseHexColorOrNull
@@ -38,7 +39,6 @@ import kotlinx.coroutines.launch
 fun OutreachLabRoot(vm: OutreachViewModel) {
     val state by vm.state.collectAsState()
     val context = LocalContext.current
-    val p = LocalGlowPalette.current
 
     if (!state.isInitialized) {
         StartupSplashScreen(
@@ -153,14 +153,11 @@ private fun StartupSplashScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = p.textMuted
                 )
-                LinearProgressIndicator(
+                GlowProgressBar(
                     progress = progress.coerceIn(0f, 1f),
+                    height = 7.dp,
                     color = p.sky,
-                    trackColor = p.surface2,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(7.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                    trackColor = p.surface2
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -295,20 +292,12 @@ fun MainScreen(
                         state.isTestingAiKeys -> state.aiKeyProgressFraction
                         else -> null
                     }
-                    if (globalFrac != null) {
-                        LinearProgressIndicator(
-                            progress = globalFrac.coerceIn(0f, 1f),
-                            color = p.sky,
-                            trackColor = p.surface2,
-                            modifier = Modifier.fillMaxWidth().height(2.5.dp)
-                        )
-                    } else {
-                        LinearProgressIndicator(
-                            color = p.sky,
-                            trackColor = p.surface2,
-                            modifier = Modifier.fillMaxWidth().height(2.5.dp)
-                        )
-                    }
+                    GlowProgressBar(
+                        progress = globalFrac,
+                        height = 2.5.dp,
+                        color = p.sky,
+                        trackColor = p.surface2
+                    )
                 }
 
                 Column(

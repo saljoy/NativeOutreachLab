@@ -42,6 +42,7 @@ import com.midey.outreachlab.ui.components.CompactButton
 import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.FilterPillButton
 import com.midey.outreachlab.ui.components.GlowCard
+import com.midey.outreachlab.ui.components.GlowProgressBar
 import com.midey.outreachlab.ui.components.MonoBadge
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.utils.*
@@ -571,11 +572,7 @@ internal fun SpamLinkHealthContent(
 
             if (state.spamAiLoading) {
                 Text("Running AI check…", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = p.sky)
-                LinearProgressIndicator(
-                    color = p.sky,
-                    trackColor = p.surface1,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                GlowProgressBar(color = p.sky, trackColor = p.surface1)
             }
 
             state.spamRewriteSuggestion?.let { sug ->
@@ -926,11 +923,7 @@ private fun LiveHtmlPreviewBlock(
                 )
             }
             if (isFlatteningCopy) {
-                LinearProgressIndicator(
-                    color = p.sky,
-                    trackColor = p.surface1,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                GlowProgressBar(color = p.sky, trackColor = p.surface1)
             }
 
             FlowRow(
@@ -995,10 +988,11 @@ private fun LiveHtmlPreviewBlock(
                     )
                 }
                 if (isPreviewWebLoading) {
-                    LinearProgressIndicator(
+                    GlowProgressBar(
+                        height = 2.5.dp,
                         color = p.sky,
                         trackColor = Color.Transparent,
-                        modifier = Modifier.fillMaxWidth().height(2.5.dp).align(Alignment.TopCenter)
+                        modifier = Modifier.align(Alignment.TopCenter)
                     )
                 }
             }

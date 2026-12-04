@@ -39,6 +39,7 @@ import com.midey.outreachlab.ui.components.CollapsibleSubSection
 import com.midey.outreachlab.ui.components.CompactButton
 import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.FilterPillButton
+import com.midey.outreachlab.ui.components.GlowProgressBar
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.ui.theme.parseHexColorOrNull
 import kotlinx.coroutines.Dispatchers
@@ -706,10 +707,11 @@ fun VisualHtmlEditorPanel(
                 )
             }
             if (isInlineWebLoading) {
-                LinearProgressIndicator(
+                GlowProgressBar(
+                    height = 2.5.dp,
                     color = p.sky,
                     trackColor = Color.Transparent,
-                    modifier = Modifier.fillMaxWidth().height(2.5.dp).align(Alignment.TopCenter)
+                    modifier = Modifier.align(Alignment.TopCenter)
                 )
             }
         }
@@ -812,10 +814,11 @@ fun VisualHtmlEditorPanel(
                             )
                         }
                         if (isModalWebLoading) {
-                            LinearProgressIndicator(
+                            GlowProgressBar(
+                                height = 2.5.dp,
                                 color = p.sky,
                                 trackColor = Color.Transparent,
-                                modifier = Modifier.fillMaxWidth().height(2.5.dp).align(Alignment.TopCenter)
+                                modifier = Modifier.align(Alignment.TopCenter)
                             )
                         }
                     }

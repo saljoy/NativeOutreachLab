@@ -1,6 +1,12 @@
 package com.midey.outreachlab.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -18,8 +24,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,6 +68,64 @@ import com.midey.outreachlab.data.AppToast
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.ui.theme.contrastTextColor
 import kotlin.random.Random
+
+@Composable
+fun GlowProgressBar(
+    progress: Float? = null,
+    modifier: Modifier = Modifier,
+    height: Dp = 4.dp,
+    color: Color? = null,
+    trackColor: Color? = null
+) {
+    val p = LocalGlowPalette.current
+    val barColor = color ?: p.sky
+    val bgColor = trackColor ?: p.surface2
+    val shape = RoundedCornerShape(4.dp)
+
+    if (progress != null) {
+        val clamped = progress.coerceIn(0f, 1f)
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(height)
+                .clip(shape)
+                .background(bgColor)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(clamped)
+                    .background(barColor)
+            )
+        }
+    } else {
+        val transition = rememberInfiniteTransition(label = "glow_progress")
+        val shift by transition.animateFloat(
+            initialValue = -0.35f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1050, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "glow_progress_shift"
+        )
+        Canvas(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(height)
+                .clip(shape)
+                .background(bgColor)
+        ) {
+            val segW = size.width * 0.35f
+            val startX = shift * size.width
+            drawRect(
+                color = barColor,
+                topLeft = Offset(startX, 0f),
+                size = Size(segW, size.height)
+            )
+        }
+    }
+}
 
 @Composable
 fun GlowCard(
