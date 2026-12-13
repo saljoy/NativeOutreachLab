@@ -22,7 +22,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -68,6 +70,9 @@ dependencies {
     // Biometrics & modern FragmentActivity (fixes 16-bit requestCode limit in ActivityResultRegistry)
     implementation("androidx.fragment:fragment:1.5.4")
     implementation("androidx.biometric:biometric:1.1.0")
+
+    // Baseline Profile installer for ahead-of-time startup & Compose frame optimization
+    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
 
     // Tests
     testImplementation("junit:junit:4.13.2")

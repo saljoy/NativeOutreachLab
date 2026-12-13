@@ -43,6 +43,7 @@ import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.FilterPillButton
 import com.midey.outreachlab.ui.components.GlowCard
 import com.midey.outreachlab.ui.components.GlowProgressBar
+import com.midey.outreachlab.ui.components.GlowSkeletonBox
 import com.midey.outreachlab.ui.components.MonoBadge
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.utils.*
@@ -559,6 +560,8 @@ internal fun SpamLinkHealthContent(
                     color = p.sky
                 )
                 GlowProgressBar(color = p.sky, trackColor = p.surface1)
+                GlowSkeletonBox(height = 10.dp)
+                GlowSkeletonBox(height = 10.dp, modifier = Modifier.fillMaxWidth(0.70f))
             }
 
             state.spamRewriteSuggestion?.let { sug ->
@@ -1041,29 +1044,9 @@ private fun LiveHtmlPreviewBlock(
     var mobileMode by remember { mutableStateOf(false) }
     var zoom by remember { mutableIntStateOf(100) }
     var allowPreviewScroll by remember { mutableStateOf(false) }
-    var previewExpanded by remember { mutableStateOf(true) }
+    var previewExpanded by remember { mutableStateOf(false) }
     var isFlatteningCopy by remember { mutableStateOf(false) }
     var isPreviewWebLoading by remember(renderRecoveryKey) { mutableStateOf(true) }
-
-    val rawHtmlCode by vm.htmlCodeField.collectAsState()
-    var debouncedHtmlCode by remember { mutableStateOf(rawHtmlCode.text) }
-    LaunchedEffect(rawHtmlCode.text, previewExpanded) {
-        if (!previewExpanded) return@LaunchedEffect
-        if (debouncedHtmlCode != rawHtmlCode.text) {
-            delay(200)
-            debouncedHtmlCode = rawHtmlCode.text
-        }
-    }
-
-    val sampleRow = state.rowByIndex[state.testSampleRowId] ?: state.allRows.firstOrNull()
-    val sampleEmail = sampleRow?.data?.get(state.activeCampaign.targetEmailHeader) ?: ""
-    val rendered = remember(debouncedHtmlCode, sampleRow, state.sendCounter, state.dropTwoLetterParts, state.activeCampaign.filters, state.normalSignatures) {
-        val base = TemplateEngine.autoFormatHtml(
-            TemplateEngine.renderTemplate(debouncedHtmlCode, sampleRow?.data, sampleEmail, state.sendCounter, state.dropTwoLetterParts, state.activeCampaign.filters)
-        )
-        val sig = state.normalSignatures.firstOrNull { it.isNotBlank() }.orEmpty()
-        if (sig.isNotBlank()) TemplateEngine.appendSignature(base, sig, true) else base
-    }
 
     CollapsibleSubSection(
         title = "Live HTML Preview",
@@ -1072,6 +1055,25 @@ private fun LiveHtmlPreviewBlock(
         badge = if (mobileMode) "375px · $zoom%" else "Desktop · $zoom%",
         accent = p.sky
     ) {
+        val rawHtmlCode by vm.htmlCodeField.collectAsState()
+        var debouncedHtmlCode by remember { mutableStateOf(rawHtmlCode.text) }
+        LaunchedEffect(rawHtmlCode.text) {
+            if (debouncedHtmlCode != rawHtmlCode.text) {
+                delay(200)
+                debouncedHtmlCode = rawHtmlCode.text
+            }
+        }
+
+        val sampleRow = state.rowByIndex[state.testSampleRowId] ?: state.allRows.firstOrNull()
+        val sampleEmail = sampleRow?.data?.get(state.activeCampaign.targetEmailHeader) ?: ""
+        val rendered = remember(debouncedHtmlCode, sampleRow, state.sendCounter, state.dropTwoLetterParts, state.activeCampaign.filters, state.normalSignatures) {
+            val base = TemplateEngine.autoFormatHtml(
+                TemplateEngine.renderTemplate(debouncedHtmlCode, sampleRow?.data, sampleEmail, state.sendCounter, state.dropTwoLetterParts, state.activeCampaign.filters)
+            )
+            val sig = state.normalSignatures.firstOrNull { it.isNotBlank() }.orEmpty()
+            if (sig.isNotBlank()) TemplateEngine.appendSignature(base, sig, true) else base
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1098,6 +1100,8 @@ private fun LiveHtmlPreviewBlock(
             }
             if (isFlatteningCopy) {
                 GlowProgressBar(color = p.sky, trackColor = p.surface1)
+                GlowSkeletonBox(height = 10.dp)
+                GlowSkeletonBox(height = 10.dp, modifier = Modifier.fillMaxWidth(0.70f))
             }
 
             FlowRow(

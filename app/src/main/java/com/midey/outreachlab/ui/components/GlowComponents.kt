@@ -1,11 +1,14 @@
 package com.midey.outreachlab.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,9 +58,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -128,29 +135,64 @@ fun GlowProgressBar(
 }
 
 @Composable
+fun GlowSkeletonBox(
+    modifier: Modifier = Modifier,
+    height: Dp = 14.dp,
+    shape: Shape = RoundedCornerShape(10.dp)
+) {
+    val p = LocalGlowPalette.current
+    val transition = rememberInfiniteTransition(label = "glow_skeleton")
+    val shift by transition.animateFloat(
+        initialValue = -0.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1150, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "glow_skeleton_shift"
+    )
+    val base = p.surface2
+    val highlight = p.sky.copy(alpha = if (p.isDark) 0.16f else 0.10f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(base, highlight, base),
+                    start = Offset(shift * 420f - 180f, 0f),
+                    end = Offset(shift * 420f + 180f, 120f)
+                )
+            )
+    )
+}
+
+@Composable
 fun GlowCard(
     modifier: Modifier = Modifier,
     glowColor: Color? = null,
-    cornerRadius: Dp = 14.dp,
+    cornerRadius: Dp = 20.dp,
     containerColor: Color? = null,
-    contentPadding: PaddingValues = PaddingValues(12.dp),
+    contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalGlowPalette.current
-    val borderCol = glowColor?.copy(alpha = 0.55f) ?: p.borderSubtle
+    val borderCol = glowColor?.copy(alpha = 0.50f) ?: p.borderSubtle
     val shadowModifier = if (glowColor != null) {
         Modifier.shadow(
-            elevation = 6.dp,
+            elevation = 4.dp,
             shape = RoundedCornerShape(cornerRadius),
-            ambientColor = glowColor.copy(alpha = 0.30f),
-            spotColor = glowColor.copy(alpha = 0.30f)
+            ambientColor = glowColor.copy(alpha = 0.22f),
+            spotColor = glowColor.copy(alpha = 0.22f)
         )
     } else Modifier
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .then(shadowModifier),
+            .then(shadowModifier)
+            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
         shape = RoundedCornerShape(cornerRadius),
         color = containerColor ?: p.surface1,
         border = BorderStroke(1.dp, borderCol)
@@ -200,11 +242,11 @@ fun FilterPillButton(
     val fg = if (selected) activeCol else p.textMuted
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(50))
             .background(bg)
-            .border(1.dp, border, RoundedCornerShape(8.dp))
+            .border(1.dp, border, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 13.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -231,10 +273,12 @@ fun CollapsibleSubSection(
     val p = LocalGlowPalette.current
     val highlight = accent ?: p.sky
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         color = p.surface2.copy(alpha = 0.65f),
         border = BorderStroke(1.dp, if (expanded) highlight.copy(alpha = 0.4f) else p.borderSubtle),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
     ) {
         Column {
             Row(
@@ -289,23 +333,27 @@ fun ActionButton(
     icon: ImageVector? = null
 ) {
     val p = LocalGlowPalette.current
+    val haptic = LocalHapticFeedback.current
     val bg = color ?: p.amber
     Button(
-        onClick = onClick,
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
         enabled = enabled,
-        modifier = modifier.defaultMinSize(minWidth = 1.dp, minHeight = 36.dp),
-        shape = RoundedCornerShape(10.dp),
+        modifier = modifier.defaultMinSize(minWidth = 1.dp, minHeight = 40.dp),
+        shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
             containerColor = bg,
             contentColor = bg.contrastTextColor(),
             disabledContainerColor = p.surface2,
             disabledContentColor = p.textMuted
         ),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(5.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
         }
         Text(
             text = text,
@@ -329,13 +377,13 @@ fun CompactButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.defaultMinSize(minWidth = 1.dp, minHeight = 34.dp),
-        shape = RoundedCornerShape(9.dp),
+        modifier = modifier.defaultMinSize(minWidth = 1.dp, minHeight = 36.dp),
+        shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
             containerColor = bg,
             contentColor = bg.contrastTextColor()
         ),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
     ) {
         Text(text = text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
@@ -354,10 +402,10 @@ fun CompactOutlinedButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.defaultMinSize(minWidth = 1.dp, minHeight = 34.dp),
-        shape = RoundedCornerShape(9.dp),
+        modifier = modifier.defaultMinSize(minWidth = 1.dp, minHeight = 36.dp),
+        shape = RoundedCornerShape(50),
         border = BorderStroke(1.dp, borderColor ?: p.borderStrong),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp)
     ) {
         Text(
             text = text,
@@ -460,7 +508,7 @@ fun ToastHostBanner(
         toast?.let { t ->
             val accent = if (t.isError) p.error else p.sky
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = p.surface1,
                 border = BorderStroke(1.dp, accent),
                 shadowElevation = 10.dp,

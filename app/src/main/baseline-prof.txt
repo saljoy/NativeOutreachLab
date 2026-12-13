@@ -1,0 +1,14 @@
+# Baseline Profile hot startup & core workspace paths for NativeOutreachLab
+HSPLcom/midey/outreachlab/OutreachApp;->**(**)**
+HSPLcom/midey/outreachlab/MainActivity;->**(**)**
+HSPLcom/midey/outreachlab/ui/MainScreenKt;->**(**)**
+HSPLcom/midey/outreachlab/ui/OutreachViewModel;->**(**)**
+HSPLcom/midey/outreachlab/ui/WorkspaceUiState;->**(**)**
+HSPLcom/midey/outreachlab/ui/SendConsoleCardKt;->**(**)**
+HSPLcom/midey/outreachlab/ui/NextRowPreviewKt;->**(**)**
+HSPLcom/midey/outreachlab/ui/components/GlowComponentsKt;->**(**)**
+HSPLcom/midey/outreachlab/ui/theme/ThemeKt;->**(**)**
+HSPLcom/midey/outreachlab/data/OutreachDatabase;->**(**)**
+HSPLcom/midey/outreachlab/data/SettingsRepository;->**(**)**
+HSPLcom/midey/outreachlab/utils/TemplateEngine;->**(**)**
+HSPLcom/midey/outreachlab/utils/LeadDeduplicator;->**(**)**

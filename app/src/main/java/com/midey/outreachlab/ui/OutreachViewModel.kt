@@ -25,6 +25,7 @@ enum class ComposerFocusField {
     VISUAL_HTML
 }
 
+@androidx.compose.runtime.Immutable
 data class AiSpamSuggestion(
     val subject: String,
     val body: String,
@@ -32,6 +33,7 @@ data class AiSpamSuggestion(
     val previousBody: String
 )
 
+@androidx.compose.runtime.Immutable
 data class WorkspaceUiState(
     val isInitialized: Boolean = false,
     val isLoadingRows: Boolean = false,

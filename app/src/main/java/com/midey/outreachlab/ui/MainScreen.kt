@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.midey.outreachlab.data.RowState
 import com.midey.outreachlab.ui.components.ConfettiOverlay
 import com.midey.outreachlab.ui.components.GlowProgressBar
+import com.midey.outreachlab.ui.components.GlowSkeletonBox
 import com.midey.outreachlab.ui.components.ToastHostBanner
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.ui.theme.parseHexColorOrNull
@@ -115,7 +116,7 @@ private fun StartupSplashScreen(
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(24.dp),
             color = p.surface1,
             border = BorderStroke(1.dp, p.sky.copy(alpha = 0.45f)),
             modifier = Modifier
@@ -178,6 +179,11 @@ private fun StartupSplashScreen(
                         fontWeight = FontWeight.Bold,
                         color = p.textPrimary
                     )
+                }
+                Spacer(Modifier.height(2.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    GlowSkeletonBox(height = 10.dp)
+                    GlowSkeletonBox(height = 10.dp, modifier = Modifier.fillMaxWidth(0.75f))
                 }
             }
         }
@@ -284,7 +290,8 @@ fun MainScreen(
                 )
 
                 val globalActive = state.isBusyOperation || state.isParsingFile || state.isCheckingValidity ||
-                    state.isTestingAiKeys || state.aiLoading || state.spamAiLoading
+                    state.isTestingAiKeys || state.aiLoading || state.spamAiLoading ||
+                    state.isPreparingSend || state.spintaxLoadingField != null
                 if (globalActive) {
                     val globalFrac = when {
                         state.isBusyOperation -> state.busyOperationFraction
@@ -306,8 +313,8 @@ fun MainScreen(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     if (state.layout.showGreetingHeader) {
                         GreetingBanner(

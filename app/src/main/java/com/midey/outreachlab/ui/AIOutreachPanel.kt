@@ -9,8 +9,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,6 +30,7 @@ import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.FilterPillButton
 import com.midey.outreachlab.ui.components.GlowCard
 import com.midey.outreachlab.ui.components.GlowProgressBar
+import com.midey.outreachlab.ui.components.GlowSkeletonBox
 import com.midey.outreachlab.ui.components.MonoBadge
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.utils.AiClients
@@ -242,6 +243,9 @@ fun AIOutreachPanel(
                         color = p.sky,
                         trackColor = p.surface1
                     )
+                    GlowSkeletonBox(height = 12.dp)
+                    GlowSkeletonBox(height = 12.dp, modifier = Modifier.fillMaxWidth(0.85f))
+                    GlowSkeletonBox(height = 12.dp, modifier = Modifier.fillMaxWidth(0.60f))
                 }
             }
         }
@@ -290,7 +294,7 @@ fun AIOutreachPanel(
                 CompactOutlinedButton("Skip", onClick = { selectedRow?.let { vm.skipLead(it.rowIndex) } })
                 ActionButton(
                     text = "Send current",
-                    icon = Icons.Default.Send,
+                    icon = Icons.AutoMirrored.Filled.Send,
                     enabled = selectedRow != null,
                     onClick = { selectedRow?.let { vm.sendAiOutreachDraft(context, it) } }
                 )

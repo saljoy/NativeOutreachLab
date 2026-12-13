@@ -12,9 +12,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -330,7 +330,7 @@ fun OwnerQueuePreviewSection(
                     CompactOutlinedButton("Skip", onClick = { vm.skipOwnerQueueEmail(nextEntry.email) })
                     ActionButton(
                         text = "Send current",
-                        icon = Icons.Default.Send,
+                        icon = Icons.AutoMirrored.Filled.Send,
                         color = sendColor,
                         onClick = { vm.sendOwnerQueueEmail(context, nextEntry) }
                     )

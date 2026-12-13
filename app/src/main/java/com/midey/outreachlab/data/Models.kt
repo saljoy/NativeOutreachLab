@@ -1,5 +1,6 @@
 package com.midey.outreachlab.data
 
+import androidx.compose.runtime.Immutable
 import java.util.UUID
 
 enum class RowState(val dbValue: String) {
@@ -100,6 +101,7 @@ enum class KeyStatus(val label: String) {
     TESTING("Testing…")
 }
 
+@Immutable
 data class ApiKeyEntry(
     val id: String = UUID.randomUUID().toString(),
     val label: String = "",
@@ -108,11 +110,13 @@ data class ApiKeyEntry(
     val status: KeyStatus = KeyStatus.UNKNOWN
 )
 
+@Immutable
 data class ModelOption(
     val id: String,
     val label: String
 )
 
+@Immutable
 data class ProviderConfig(
     val keys: List<ApiKeyEntry> = emptyList(),
     val selectedModel: String = "",
@@ -120,6 +124,7 @@ data class ProviderConfig(
     val modelsLastFetchedAt: Long = 0L
 )
 
+@Immutable
 data class OutreachTemplate(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
@@ -128,6 +133,7 @@ data class OutreachTemplate(
     val htmlBody: String
 )
 
+@Immutable
 data class FilterPreset(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
@@ -135,6 +141,7 @@ data class FilterPreset(
     val rules: List<FilterRule> = emptyList()
 )
 
+@Immutable
 data class LeadRowItem(
     val rowIndex: Int,
     val data: Map<String, String>,
@@ -142,6 +149,7 @@ data class LeadRowItem(
     val validityStatus: String = "unchecked"
 )
 
+@Immutable
 data class CampaignSnapshot(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
@@ -162,6 +170,7 @@ data class CampaignSnapshot(
     val selectedDomainIdx: Int? = null
 )
 
+@Immutable
 data class PromptSettings(
     val outreach: String,
     val outreachFallback: String,
@@ -169,6 +178,7 @@ data class PromptSettings(
     val spintax: String
 )
 
+@Immutable
 data class HomepageLayoutConfig(
     val showGreetingHeader: Boolean = true,
     val greetingDurationSeconds: Int = 120,
@@ -204,6 +214,7 @@ enum class ThemeMode(val id: String, val label: String) {
     }
 }
 
+@Immutable
 data class AppearanceConfig(
     val presetIndex: Int = 0,
     val customPrimaryHex: String = "",
@@ -213,6 +224,7 @@ data class AppearanceConfig(
     val materialYouEnabled: Boolean = false
 )
 
+@Immutable
 data class SendLimitConfig(
     val enabled: Boolean = false,
     val limitCount: Int = 50,
@@ -221,6 +233,7 @@ data class SendLimitConfig(
     val sentInBatch: Int = 0
 )
 
+@Immutable
 data class AutoBccConfig(
     val unlockedUntilHidden: Boolean = false,
     val unlockedThisSession: Boolean = false,
@@ -231,12 +244,14 @@ data class AutoBccConfig(
     val isVisible: Boolean get() = unlockedUntilHidden || unlockedThisSession
 }
 
+@Immutable
 data class UpcomingPreviewConfig(
     val enabled: Boolean = false,
     val count: Int = 3,
     val columns: List<String> = emptyList()
 )
 
+@Immutable
 data class DocMailEntry(
     val email: String,
     val subject: String,
@@ -248,6 +263,7 @@ data class DocMailEntry(
     val importedAt: Long = System.currentTimeMillis()
 )
 
+@Immutable
 data class OwnerModeConfig(
     val enabled: Boolean = false,
     val sendColorHex: String = "#D97706",
@@ -262,12 +278,14 @@ data class OwnerModeConfig(
     val signatureIndex: Int = 0
 )
 
+@Immutable
 data class SavedBlock(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
     val html: String
 )
 
+@Immutable
 data class AppToast(
     val id: Long = System.nanoTime(),
     val message: String,

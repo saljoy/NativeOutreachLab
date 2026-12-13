@@ -9,9 +9,9 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,6 +35,7 @@ import com.midey.outreachlab.ui.components.ActionButton
 import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.GlowCard
 import com.midey.outreachlab.ui.components.GlowProgressBar
+import com.midey.outreachlab.ui.components.GlowSkeletonBox
 import com.midey.outreachlab.ui.components.MonoBadge
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.ui.theme.parseHexColorOrNull
@@ -267,7 +268,7 @@ fun NextRowPreviewSection(
                 )
                 ActionButton(
                     text = if (state.isPreparingSend) "Preparing…" else "Send current",
-                    icon = Icons.Default.Send,
+                    icon = Icons.AutoMirrored.Filled.Send,
                     enabled = !limitBlocked && !state.isPreparingSend,
                     color = if (state.ownerConfig.keepSendColorInNormalMode) {
                         parseHexColorOrNull(state.ownerConfig.sendColorHex) ?: p.amber
@@ -436,7 +437,7 @@ fun DraggableFloatingSendOverlay(
                 CompactOutlinedButton("Skip", enabled = !isSending, onClick = onSkip)
                 ActionButton(
                     text = if (isSending) "Sending…" else "Send",
-                    icon = Icons.Default.Send,
+                    icon = Icons.AutoMirrored.Filled.Send,
                     enabled = sendEnabled && !isSending,
                     color = sendColor,
                     onClick = onSend
@@ -566,6 +567,17 @@ private fun NextRowPreviewBox(
                         )
                     }
                     if (isPreviewWebLoading) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(p.surface2.copy(alpha = 0.9f))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GlowSkeletonBox(height = 12.dp, modifier = Modifier.fillMaxWidth(0.55f))
+                            GlowSkeletonBox(height = 12.dp)
+                            GlowSkeletonBox(height = 12.dp, modifier = Modifier.fillMaxWidth(0.85f))
+                        }
                         GlowProgressBar(
                             height = 2.5.dp,
                             color = p.sky,
