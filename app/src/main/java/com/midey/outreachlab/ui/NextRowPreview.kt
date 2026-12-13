@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.midey.outreachlab.data.LeadRowItem
 import com.midey.outreachlab.data.RowState
-import com.midey.outreachlab.data.WorkspaceUiState
 import com.midey.outreachlab.ui.components.ActionButton
 import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.GlowCard

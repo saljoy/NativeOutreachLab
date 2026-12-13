@@ -795,12 +795,55 @@ private fun DrawerAppearanceSection(vm: OutreachViewModel, state: WorkspaceUiSta
     var customAct by remember(ap.customActionHex) { mutableStateOf(ap.customActionHex) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Theme mode", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textMuted)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ThemeMode.entries.forEach { mode ->
+                FilterPillButton(
+                    label = mode.label,
+                    selected = ap.themeMode == mode,
+                    onClick = { vm.setThemeMode(mode) },
+                    accent = p.sky
+                )
+            }
+        }
+
+        val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            LayoutToggle(
+                label = "Material You (Dynamic Colors)",
+                checked = ap.materialYouEnabled,
+                onChange = { enabled ->
+                    if (!supportsDynamic && enabled) {
+                        vm.showToast("Dynamic wallpaper colors require Android 12+", isError = false)
+                    }
+                    vm.setMaterialYouEnabled(enabled)
+                }
+            )
+            Text(
+                text = if (supportsDynamic) {
+                    if (ap.materialYouEnabled) "Active — pulling palette from your Android wallpaper"
+                    else "Adapts surfaces & accents to your wallpaper palette"
+                } else {
+                    "Requires Android 12+ (falls back to preset colors on this device)"
+                },
+                fontSize = 10.sp,
+                color = if (ap.materialYouEnabled && supportsDynamic) p.sky else p.textMuted
+            )
+        }
+
+        Divider(color = p.borderSubtle)
+        Text("Accent presets", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textMuted)
         ACCENT_PRESETS.forEachIndexed { idx, preset ->
+            val selected = !ap.materialYouEnabled && idx == ap.presetIndex && ap.customPrimaryHex.isBlank()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (idx == ap.presetIndex && ap.customPrimaryHex.isBlank()) p.sky.copy(alpha = 0.14f) else p.surface1)
+                    .background(if (selected) p.sky.copy(alpha = 0.14f) else p.surface1)
                     .clickable { vm.setAccentPreset(idx) }
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,

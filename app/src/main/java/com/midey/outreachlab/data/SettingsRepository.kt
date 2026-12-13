@@ -38,6 +38,8 @@ class SettingsRepository(private val context: Context) {
 
         // Appearance (preserved on workspace wipe)
         val DARK_MODE = booleanPreferencesKey("dark_mode")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val MATERIAL_YOU = booleanPreferencesKey("material_you")
         val ACCENT_PRESET_INDEX = intPreferencesKey("accent_preset_index")
         val CUSTOM_PRIMARY_HEX = stringPreferencesKey("custom_primary_hex")
         val CUSTOM_ACTION_HEX = stringPreferencesKey("custom_action_hex")
@@ -182,11 +184,22 @@ class SettingsRepository(private val context: Context) {
     val notificationsEnabledFlow: Flow<Boolean> = dataFlow.map { it[NOTIFICATIONS_ENABLED] ?: true }
 
     val appearanceFlow: Flow<AppearanceConfig> = dataFlow.map { prefs ->
+        val legacyDark = prefs[DARK_MODE]
+        val mode = when (val raw = prefs[THEME_MODE]) {
+            null -> when (legacyDark) {
+                true -> ThemeMode.DARK
+                false -> ThemeMode.LIGHT
+                null -> ThemeMode.SYSTEM
+            }
+            else -> ThemeMode.fromId(raw)
+        }
         AppearanceConfig(
             presetIndex = prefs[ACCENT_PRESET_INDEX] ?: 0,
             customPrimaryHex = prefs[CUSTOM_PRIMARY_HEX] ?: "",
             customActionHex = prefs[CUSTOM_ACTION_HEX] ?: "",
-            isDarkMode = prefs[DARK_MODE] ?: false
+            isDarkMode = legacyDark ?: false,
+            themeMode = mode,
+            materialYouEnabled = prefs[MATERIAL_YOU] ?: false
         )
     }
 

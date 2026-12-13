@@ -198,11 +198,22 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
             val dragOffsetY = prefs[SettingsRepository.DRAG_OFFSET_Y] ?: 0f
             val hasCustomDragPos = prefs[SettingsRepository.HAS_CUSTOM_DRAG_POS] ?: false
 
+            val legacyDark = prefs[SettingsRepository.DARK_MODE]
+            val themeMode = when (val raw = prefs[SettingsRepository.THEME_MODE]) {
+                null -> when (legacyDark) {
+                    true -> ThemeMode.DARK
+                    false -> ThemeMode.LIGHT
+                    null -> ThemeMode.SYSTEM
+                }
+                else -> ThemeMode.fromId(raw)
+            }
             val appearance = AppearanceConfig(
                 presetIndex = prefs[SettingsRepository.ACCENT_PRESET_INDEX] ?: 0,
                 customPrimaryHex = prefs[SettingsRepository.CUSTOM_PRIMARY_HEX] ?: "",
                 customActionHex = prefs[SettingsRepository.CUSTOM_ACTION_HEX] ?: "",
-                isDarkMode = prefs[SettingsRepository.DARK_MODE] ?: false
+                isDarkMode = legacyDark ?: false,
+                themeMode = themeMode,
+                materialYouEnabled = prefs[SettingsRepository.MATERIAL_YOU] ?: false
             )
             val layout = repo.deserializeLayout(prefs[SettingsRepository.LAYOUT_JSON] ?: "")
             val prompts = repo.deserializePrompts(prefs[SettingsRepository.PROMPTS_JSON] ?: "")
@@ -510,29 +521,93 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
 
     // ---------- Theme, Appearance & Layout ----------
 
-    fun toggleDarkMode() {
-        val next = !_state.value.appearance.isDarkMode
-        _state.update { it.copy(appearance = it.appearance.copy(isDarkMode = next)) }
-        viewModelScope.launch { repo.edit { it[SettingsRepository.DARK_MODE] = next } }
+    fun toggleDarkMode(currentlyDark: Boolean = _state.value.appearance.isDarkMode) {
+        val nextDark = !currentlyDark
+        val nextMode = if (nextDark) ThemeMode.DARK else ThemeMode.LIGHT
+        setThemeMode(nextMode)
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        val resolvedFlag = when (mode) {
+            ThemeMode.DARK -> true
+            ThemeMode.LIGHT -> false
+            ThemeMode.SYSTEM -> _state.value.appearance.isDarkMode
+        }
+        _state.update {
+            it.copy(
+                appearance = it.appearance.copy(
+                    themeMode = mode,
+                    isDarkMode = resolvedFlag
+                )
+            )
+        }
+        viewModelScope.launch {
+            repo.edit {
+                it[SettingsRepository.THEME_MODE] = mode.id
+                if (mode != ThemeMode.SYSTEM) {
+                    it[SettingsRepository.DARK_MODE] = (mode == ThemeMode.DARK)
+                }
+            }
+        }
+    }
+
+    fun setMaterialYouEnabled(enabled: Boolean) {
+        _state.update {
+            it.copy(
+                appearance = it.appearance.copy(
+                    materialYouEnabled = enabled,
+                    customPrimaryHex = if (enabled) "" else it.appearance.customPrimaryHex,
+                    customActionHex = if (enabled) "" else it.appearance.customActionHex
+                )
+            )
+        }
+        viewModelScope.launch {
+            repo.edit {
+                it[SettingsRepository.MATERIAL_YOU] = enabled
+                if (enabled) {
+                    it[SettingsRepository.CUSTOM_PRIMARY_HEX] = ""
+                    it[SettingsRepository.CUSTOM_ACTION_HEX] = ""
+                }
+            }
+        }
     }
 
     fun setAccentPreset(index: Int) {
-        _state.update { it.copy(appearance = it.appearance.copy(presetIndex = index, customPrimaryHex = "", customActionHex = "")) }
+        _state.update {
+            it.copy(
+                appearance = it.appearance.copy(
+                    presetIndex = index,
+                    customPrimaryHex = "",
+                    customActionHex = "",
+                    materialYouEnabled = false
+                )
+            )
+        }
         viewModelScope.launch {
             repo.edit {
                 it[SettingsRepository.ACCENT_PRESET_INDEX] = index
                 it[SettingsRepository.CUSTOM_PRIMARY_HEX] = ""
                 it[SettingsRepository.CUSTOM_ACTION_HEX] = ""
+                it[SettingsRepository.MATERIAL_YOU] = false
             }
         }
     }
 
     fun setCustomAccents(primaryHex: String, actionHex: String) {
-        _state.update { it.copy(appearance = it.appearance.copy(customPrimaryHex = primaryHex, customActionHex = actionHex)) }
+        _state.update {
+            it.copy(
+                appearance = it.appearance.copy(
+                    customPrimaryHex = primaryHex,
+                    customActionHex = actionHex,
+                    materialYouEnabled = false
+                )
+            )
+        }
         viewModelScope.launch {
             repo.edit {
                 it[SettingsRepository.CUSTOM_PRIMARY_HEX] = primaryHex
                 it[SettingsRepository.CUSTOM_ACTION_HEX] = actionHex
+                it[SettingsRepository.MATERIAL_YOU] = false
             }
         }
     }

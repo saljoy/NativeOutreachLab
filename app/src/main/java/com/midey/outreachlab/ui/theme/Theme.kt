@@ -3,9 +3,12 @@ package com.midey.outreachlab.ui.theme
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -13,9 +16,12 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.midey.outreachlab.data.ThemeMode
 
 @Immutable
 data class GlowPalette(
@@ -56,21 +62,53 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+fun resolveDarkTheme(themeMode: ThemeMode, systemInDarkTheme: Boolean): Boolean = when (themeMode) {
+    ThemeMode.SYSTEM -> systemInDarkTheme
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
 @Composable
 fun OutreachLabTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    materialYouEnabled: Boolean = false,
     presetIndex: Int = 0,
     customPrimaryHex: String = "",
     customActionHex: String = "",
     content: @Composable () -> Unit
 ) {
+    val darkTheme = resolveDarkTheme(themeMode, isSystemInDarkTheme())
+    val useDynamic = materialYouEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val context = LocalContext.current
+
+    val dynamicScheme = if (useDynamic) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else null
+
     val preset = ACCENT_PRESETS.getOrElse(presetIndex) { ACCENT_PRESETS[0] }
     val sky = parseHexColorOrNull(customPrimaryHex)
+        ?: dynamicScheme?.primary
         ?: if (darkTheme) preset.primaryDark else preset.primaryLight
     val amber = parseHexColorOrNull(customActionHex)
+        ?: dynamicScheme?.tertiary
         ?: if (darkTheme) preset.actionDark else preset.actionLight
 
-    val palette = if (darkTheme) {
+    val palette = if (dynamicScheme != null) {
+        GlowPalette(
+            isDark = darkTheme,
+            bgApp = dynamicScheme.background,
+            surface1 = lerp(dynamicScheme.surface, dynamicScheme.surfaceVariant, 0.28f),
+            surface2 = lerp(dynamicScheme.surfaceVariant, dynamicScheme.surface, 0.25f),
+            textPrimary = dynamicScheme.onSurface,
+            textMuted = dynamicScheme.onSurfaceVariant,
+            borderSubtle = dynamicScheme.outlineVariant,
+            borderStrong = dynamicScheme.outline,
+            sky = sky,
+            amber = amber,
+            success = if (darkTheme) EmeraldSuccessDark else EmeraldSuccess,
+            error = dynamicScheme.error
+        )
+    } else if (darkTheme) {
         GlowPalette(
             isDark = true,
             bgApp = DarkBgApp,
@@ -102,7 +140,14 @@ fun OutreachLabTheme(
         )
     }
 
-    val colorScheme = if (darkTheme) {
+    val colorScheme = if (dynamicScheme != null) {
+        dynamicScheme.copy(
+            primary = sky,
+            onPrimary = sky.contrastTextColor(),
+            secondary = amber,
+            onSecondary = amber.contrastTextColor()
+        )
+    } else if (darkTheme) {
         darkColorScheme(
             primary = sky,
             onPrimary = sky.contrastTextColor(),

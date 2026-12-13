@@ -267,13 +267,13 @@ fun MainScreen(
                     userName = state.userName,
                     processedCount = state.totalProcessedCount,
                     totalCount = state.allRows.size,
-                    isDarkMode = state.appearance.isDarkMode,
+                    isDarkMode = p.isDark,
                     dragUnlocked = state.dragSendUnlocked,
                     onOpenDrawer = {
                         drawerSectionToOpen = null
                         scope.launch { drawerState.open() }
                     },
-                    onToggleTheme = { vm.toggleDarkMode() },
+                    onToggleTheme = { vm.toggleDarkMode(p.isDark) },
                     onDoubleTapTheme = { vm.resetDragPosition() },
                     onDoubleTapTitle = { vm.toggleDragSendUnlocked() },
                     onOpenProfile = {

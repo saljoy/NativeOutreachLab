@@ -193,11 +193,24 @@ data class HomepageLayoutConfig(
     val showLiveHtmlPreview: Boolean = true
 )
 
+enum class ThemeMode(val id: String, val label: String) {
+    SYSTEM("system", "Follow System"),
+    LIGHT("light", "Light"),
+    DARK("dark", "Dark");
+
+    companion object {
+        fun fromId(id: String?): ThemeMode =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: SYSTEM
+    }
+}
+
 data class AppearanceConfig(
     val presetIndex: Int = 0,
     val customPrimaryHex: String = "",
     val customActionHex: String = "",
-    val isDarkMode: Boolean = false
+    val isDarkMode: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val materialYouEnabled: Boolean = false
 )
 
 data class SendLimitConfig(

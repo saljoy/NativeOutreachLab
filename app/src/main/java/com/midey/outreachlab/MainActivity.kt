@@ -22,7 +22,8 @@ class MainActivity : FragmentActivity() {
         setContent {
             val state by vm.state.collectAsState()
             OutreachLabTheme(
-                darkTheme = state.appearance.isDarkMode,
+                themeMode = state.appearance.themeMode,
+                materialYouEnabled = state.appearance.materialYouEnabled,
                 presetIndex = state.appearance.presetIndex,
                 customPrimaryHex = state.appearance.customPrimaryHex,
                 customActionHex = state.appearance.customActionHex
