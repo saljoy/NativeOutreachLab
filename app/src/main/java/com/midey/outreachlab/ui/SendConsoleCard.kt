@@ -325,24 +325,36 @@ internal fun LeadLookupContent(state: WorkspaceUiState, onToast: (String) -> Uni
     val p = LocalGlowPalette.current
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
+    var submittedQuery by remember { mutableStateOf("") }
     var copiedCellKey by remember { mutableStateOf("") }
+    var copiedRowKey by remember { mutableStateOf("") }
 
-    val matches = remember(query, state.allRows) {
-        val q = query.trim()
+    val matches = remember(submittedQuery, state.allRows) {
+        val q = submittedQuery.trim()
         if (q.isEmpty()) emptyList()
         else state.allRows.filter { row ->
-            row.data.values.any { v -> v.contains("@") && v.contains(q, ignoreCase = true) }
+            row.data.values.any { v -> v.contains(q, ignoreCase = true) }
         }.take(25)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text("Search any cell with @…") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text("Search any CSV cell…") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            CompactButton(
+                text = "Search",
+                onClick = { submittedQuery = query.trim() }
+            )
+        }
         if (matches.isNotEmpty()) {
             Text("${matches.size} match(es)", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = p.textMuted)
         }
@@ -354,26 +366,34 @@ internal fun LeadLookupContent(state: WorkspaceUiState, onToast: (String) -> Uni
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Row #${row.rowIndex}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.sky)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Row #${row.rowIndex}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.sky)
+                        TextButton(
+                            onClick = {
+                                val details = row.data.entries
+                                    .filter { it.value.isNotBlank() }
+                                    .joinToString("\n") { (col, valStr) -> "$col: $valStr" }
+                                EmailIntentHelper.copyPlainText(context, "Lead details", details)
+                                copiedRowKey = "${row.rowIndex}"
+                                onToast("Copied all lead details")
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        ) {
+                            Text(if (copiedRowKey == "${row.rowIndex}") "✓ Copied" else "Copy all", fontSize = 11.sp)
+                        }
+                    }
                     row.data.entries.filter { it.value.isNotBlank() }.forEach { (col, valStr) ->
                         val key = "${row.rowIndex}:$col"
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable {
-                                    EmailIntentHelper.copyPlainText(context, col, valStr)
-                                    copiedCellKey = key
-                                    onToast("Copied $col")
-                                }
-                                .padding(vertical = 3.dp, horizontal = 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp, horizontal = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("$col: $valStr", fontSize = 11.sp, color = p.textPrimary, modifier = Modifier.weight(1f))
-                            if (copiedCellKey == key) {
-                                Text("✓", color = p.success, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
                             if (col.equals(state.activeCampaign.domainHeader, ignoreCase = true)) {
                                 IconButton(
                                     onClick = { EmailIntentHelper.openGoogleSearch(context, valStr) },
@@ -381,6 +401,16 @@ internal fun LeadLookupContent(state: WorkspaceUiState, onToast: (String) -> Uni
                                 ) {
                                     Icon(Icons.Default.Search, contentDescription = "Google Search", tint = p.sky, modifier = Modifier.size(14.dp))
                                 }
+                            }
+                            TextButton(
+                                onClick = {
+                                    EmailIntentHelper.copyPlainText(context, col, valStr)
+                                    copiedCellKey = key
+                                    onToast("Copied $col")
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Text(if (copiedCellKey == key) "✓ Copied" else "Copy", fontSize = 11.sp)
                             }
                         }
                     }
