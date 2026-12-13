@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MailOutline
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,7 +34,6 @@ fun StickyTopHeader(
     totalCount: Int,
     isDarkMode: Boolean,
     dragUnlocked: Boolean,
-    onOpenDrawer: () -> Unit,
     onToggleTheme: () -> Unit,
     onDoubleTapTheme: () -> Unit,
     onDoubleTapTitle: () -> Unit,
@@ -67,12 +65,8 @@ fun StickyTopHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Left: Menu + Theme Toggle
+                // Left: Theme Toggle
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onOpenDrawer, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.Menu, contentDescription = "Settings & Tools", tint = p.textPrimary, modifier = Modifier.size(21.dp))
-                    }
-                    Spacer(Modifier.width(2.dp))
                     Box(
                         modifier = Modifier
                             .size(32.dp)

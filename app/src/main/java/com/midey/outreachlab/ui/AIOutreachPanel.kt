@@ -41,7 +41,8 @@ import com.midey.outreachlab.utils.TemplateEngine
 @Composable
 fun AIOutreachPanel(
     vm: OutreachViewModel,
-    state: WorkspaceUiState
+    state: WorkspaceUiState,
+    onClose: () -> Unit
 ) {
     val p = LocalGlowPalette.current
     val context = LocalContext.current
@@ -79,9 +80,9 @@ fun AIOutreachPanel(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("AI Outreach Research & Draft", style = MaterialTheme.typography.titleSmall, color = p.sky, fontWeight = FontWeight.Bold)
-                Text("Provider: ${state.activeProvider.label} · Double-tap Send console to exit", fontSize = 11.sp, color = p.textMuted)
+                Text("Provider: ${state.activeProvider.label} · Close to return to Outreach", fontSize = 11.sp, color = p.textMuted)
             }
-            TextButton(onClick = { vm.toggleAiOutreachPanel() }) {
+            TextButton(onClick = onClose) {
                 Text("Close", color = p.textMuted)
             }
         }

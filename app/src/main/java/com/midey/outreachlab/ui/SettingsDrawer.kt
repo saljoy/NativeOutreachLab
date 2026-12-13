@@ -55,6 +55,8 @@ fun SettingsDrawerSheet(
     vm: OutreachViewModel,
     state: WorkspaceUiState,
     initialExpandedSection: Int? = null,
+    embedded: Boolean = false,
+    modifier: Modifier = Modifier,
     onCloseDrawer: () -> Unit,
     onOpenVictoryCard: () -> Unit,
     onOpenDisclaimer: () -> Unit = {},
@@ -72,17 +74,14 @@ fun SettingsDrawerSheet(
     }
     fun toggle(i: Int) { expandedIdx = if (expandedIdx == i) null else i }
 
-    ModalDrawerSheet(
-        drawerContainerColor = p.surface1,
-        windowInsets = WindowInsets(0, 0, 0, 0),
-        modifier = Modifier.widthIn(min = 240.dp, max = 336.dp)
-    ) {
+    val drawerContent: @Composable () -> Unit = {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+            modifier = if (embedded) {
+                modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)
+            } else {
+                modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            }
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -103,9 +102,12 @@ fun SettingsDrawerSheet(
                         color = p.textMuted
                     )
                 }
-                IconButton(onClick = onCloseDrawer, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Close drawer", tint = p.textMuted)
+                if (!embedded) {
+                    IconButton(onClick = onCloseDrawer, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Close drawer", tint = p.textMuted)
+                    }
                 }
+
             }
             Divider(color = p.borderSubtle, modifier = Modifier.padding(vertical = 8.dp))
 
@@ -203,6 +205,7 @@ fun SettingsDrawerSheet(
                             SpamLinkHealthContent(vm = vm, state = state, subject = subTxt, body = bodyTxt)
                         }
                     }
+
                 }
 
                 Divider(color = p.borderSubtle, modifier = Modifier.padding(vertical = 4.dp))
@@ -324,6 +327,18 @@ fun SettingsDrawerSheet(
 
                 Spacer(Modifier.height(16.dp))
             }
+        }
+    }
+
+    if (embedded) {
+        drawerContent()
+    } else {
+        ModalDrawerSheet(
+            drawerContainerColor = p.surface1,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            modifier = modifier.widthIn(min = 240.dp, max = 336.dp)
+        ) {
+            drawerContent()
         }
     }
 }
@@ -517,7 +532,7 @@ private fun DrawerTemplatesSection(vm: OutreachViewModel, state: WorkspaceUiStat
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DrawerLeadIngestSection(
+internal fun DrawerLeadIngestSection(
     vm: OutreachViewModel,
     state: WorkspaceUiState,
     onPickLeadFile: () -> Unit

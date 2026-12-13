@@ -13,7 +13,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MailOutline
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,7 +37,40 @@ import com.midey.outreachlab.ui.theme.parseHexColorOrNull
 import com.midey.outreachlab.utils.BiometricHelper
 import com.midey.outreachlab.utils.CrashRecoveryManager
 import com.midey.outreachlab.utils.VictoryCardRenderer
-import kotlinx.coroutines.launch
+
+private enum class MainDestination(val label: String) {
+    OUTREACH("Outreach"),
+    LEADS("Leads"),
+    AI("AI"),
+    SETTINGS("Settings")
+}
+
+@Composable
+private fun LeadTabSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val p = LocalGlowPalette.current
+    Surface(
+        color = p.surface1,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, p.borderSubtle),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = title,
+                color = p.textPrimary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
+            )
+            content()
+        }
+    }
+}
 
 @Composable
 fun OutreachLabRoot(vm: OutreachViewModel) {
@@ -197,9 +233,11 @@ fun MainScreen(
 ) {
     val p = LocalGlowPalette.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    var drawerSectionToOpen by remember { mutableStateOf<Int?>(null) }
+    var selectedDestination by remember { mutableStateOf(MainDestination.OUTREACH) }
+    var settingsSectionToOpen by remember { mutableStateOf<Int?>(null) }
+    val outreachScrollState = rememberScrollState()
+    val leadsScrollState = rememberScrollState()
+    val aiScrollState = rememberScrollState()
 
     LaunchedEffect(Unit) {
         CrashRecoveryManager.markHealthyStartup(context)
@@ -217,6 +255,10 @@ fun MainScreen(
 
     LaunchedEffect(state.confettiTrigger) {
         if (state.confettiTrigger > 0) confettiActiveKey = state.confettiTrigger
+    }
+
+    LaunchedEffect(state.aiPanelOpen) {
+        if (state.aiPanelOpen) selectedDestination = MainDestination.AI
     }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
@@ -243,31 +285,12 @@ fun MainScreen(
         }
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            SettingsDrawerSheet(
-                vm = vm,
-                state = state,
-                initialExpandedSection = drawerSectionToOpen,
-                onCloseDrawer = { scope.launch { drawerState.close() } },
-                onOpenVictoryCard = { showVictoryModal = true },
-                onOpenDisclaimer = { showDisclaimerSheet = true },
-                onPickLeadFile = {
-                    runCatching { leadFilePickerLauncher.launch("*/*") }
-                        .onFailure { vm.showToast("Unable to open file picker: ${it.message}", isError = true) }
-                },
-                onBackupExport = { exportBackupLauncher.launch("midey_outreach_backup.json") },
-                onBackupRestore = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) }
-            )
-        }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(p.bgApp)
+            .imePadding()
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(p.bgApp)
-                .imePadding()
-        ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 StickyTopHeader(
                     userName = state.userName,
@@ -275,16 +298,12 @@ fun MainScreen(
                     totalCount = state.allRows.size,
                     isDarkMode = p.isDark,
                     dragUnlocked = state.dragSendUnlocked,
-                    onOpenDrawer = {
-                        drawerSectionToOpen = null
-                        scope.launch { drawerState.open() }
-                    },
                     onToggleTheme = { vm.toggleDarkMode(p.isDark) },
                     onDoubleTapTheme = { vm.resetDragPosition() },
                     onDoubleTapTitle = { vm.toggleDragSendUnlocked() },
                     onOpenProfile = {
-                        drawerSectionToOpen = 8
-                        scope.launch { drawerState.open() }
+                        settingsSectionToOpen = 8
+                        selectedDestination = MainDestination.SETTINGS
                     },
                     onRequestWipe = { showWipeDialog = true }
                 )
@@ -307,66 +326,134 @@ fun MainScreen(
                     )
                 }
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .navigationBarsPadding()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    if (state.layout.showGreetingHeader) {
-                        GreetingBanner(
-                            visible = state.greetingVisible,
-                            greetingText = state.greetingText,
-                            autoVanishSeconds = state.layout.greetingDurationSeconds,
-                            onDismiss = { vm.dismissGreetingBanner() }
+                when (selectedDestination) {
+                    MainDestination.SETTINGS -> SettingsDrawerSheet(
+                        vm = vm,
+                        state = state,
+                        initialExpandedSection = settingsSectionToOpen,
+                        embedded = true,
+                        modifier = Modifier.weight(1f),
+                        onCloseDrawer = {},
+                        onOpenVictoryCard = { showVictoryModal = true },
+                        onOpenDisclaimer = { showDisclaimerSheet = true },
+                        onPickLeadFile = {
+                            runCatching { leadFilePickerLauncher.launch("*/*") }
+                                .onFailure { vm.showToast("Unable to open file picker: ${it.message}", isError = true) }
+                        },
+                        onBackupExport = { exportBackupLauncher.launch("midey_outreach_backup.json") },
+                        onBackupRestore = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) }
+                    )
+                    else -> {
+                        val scrollState = when (selectedDestination) {
+                            MainDestination.OUTREACH -> outreachScrollState
+                            MainDestination.LEADS -> leadsScrollState
+                            MainDestination.AI -> aiScrollState
+                            MainDestination.SETTINGS -> outreachScrollState
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(scrollState)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            when (selectedDestination) {
+                                MainDestination.OUTREACH -> {
+                                    if (state.layout.showGreetingHeader) {
+                                        GreetingBanner(
+                                            visible = state.greetingVisible,
+                                            greetingText = state.greetingText,
+                                            autoVanishSeconds = state.layout.greetingDurationSeconds,
+                                            onDismiss = { vm.dismissGreetingBanner() }
+                                        )
+                                    }
+                                    if (state.layout.showSectionACard) {
+                                        SendConsoleCard(vm = vm, state = state, flattener = flattener)
+                                    }
+                                    if (state.ownerConfig.useOwnerQueueInNormalMode && state.ownerEmails.isNotEmpty()) {
+                                        OwnerQueuePreviewSection(vm = vm, state = state)
+                                    } else {
+                                        NextRowPreviewSection(vm = vm, state = state)
+                                    }
+                                    if (state.layout.showWeeklyVictoryCard) {
+                                        WeeklyVictorySummarySection(
+                                            userName = state.userName,
+                                            analyticsTimestamps = state.analyticsTimestamps,
+                                            lifetimeTotal = state.lifetimeTierCount,
+                                            onOpenVictoryModal = { showVictoryModal = true }
+                                        )
+                                    }
+                                    if (state.layout.showLifetimeTierFooter) {
+                                        LifetimeTierFooter(
+                                            lifetimeTotal = state.lifetimeTierCount,
+                                            onCelebrate = { vm.triggerManualConfetti() }
+                                        )
+                                    }
+                                }
+                                MainDestination.LEADS -> {
+                                    if (state.layout.showAnalyticsBoard) {
+                                        AnalyticsBoard(
+                                            sendTimestamps = state.analyticsTimestamps,
+                                            ownerQuickAccess = state.ownerConfig.ownerQuickAccess,
+                                            onSecretCode = { code -> vm.handleAnalyticsGateCode(code) },
+                                            onConfirmBccPersistence = { persistent -> vm.setAutoBccPersistent(persistent) },
+                                            onAdjustDay = { daysAgo, add, delta -> vm.adjustAnalyticsDay(daysAgo, add, delta) },
+                                            onWipeAnalytics = { vm.wipeAllAnalytics() },
+                                            onOpenOwnerMode = { vm.setOwnerModalOpen(true) }
+                                        )
+                                    }
+                                    LeadTabSection(title = "Lead List / CSV") {
+                                        DrawerLeadIngestSection(vm = vm, state = state, onPickLeadFile = {
+                                            runCatching { leadFilePickerLauncher.launch("*/*") }
+                                                .onFailure { vm.showToast("Unable to open file picker: ${it.message}", isError = true) }
+                                        })
+                                    }
+                                    LeadTabSection(title = "Queue & Filters") {
+                                        QueueAndFiltersContent(vm = vm, state = state)
+                                    }
+                                    LeadTabSection(title = "CSV Lookup") {
+                                        LeadLookupContent(state = state, onToast = { vm.showToast(it) })
+                                    }
+                                }
+                                MainDestination.AI -> AIOutreachPanel(
+                                    vm = vm,
+                                    state = state,
+                                    onClose = {
+                                        selectedDestination = MainDestination.OUTREACH
+                                        if (state.aiPanelOpen) vm.toggleAiOutreachPanel()
+                                    }
+                                )
+                                MainDestination.SETTINGS -> Unit
+                            }
+
+                            val showFloatingSend = state.dragSendUnlocked || state.hasCustomDragPos
+                            Spacer(Modifier.height(if (showFloatingSend) 82.dp else 16.dp))
+                        }
+                    }
+                }
+
+                NavigationBar(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+                    MainDestination.entries.forEach { destination ->
+                        NavigationBarItem(
+                            selected = selectedDestination == destination,
+                            onClick = {
+                                selectedDestination = destination
+                                if (destination == MainDestination.SETTINGS) settingsSectionToOpen = null
+                            },
+                            icon = {
+                                val icon = when (destination) {
+                                    MainDestination.OUTREACH -> Icons.Default.MailOutline
+                                    MainDestination.LEADS -> Icons.Default.Search
+                                    MainDestination.AI -> Icons.Default.Info
+                                    MainDestination.SETTINGS -> Icons.Default.Settings
+                                }
+                                Icon(icon, contentDescription = destination.label)
+                            },
+                            label = { Text(destination.label) },
+                            alwaysShowLabel = true
                         )
                     }
-
-                    if (state.layout.showAnalyticsBoard) {
-                        AnalyticsBoard(
-                            sendTimestamps = state.analyticsTimestamps,
-                            ownerQuickAccess = state.ownerConfig.ownerQuickAccess,
-                            onSecretCode = { code -> vm.handleAnalyticsGateCode(code) },
-                            onConfirmBccPersistence = { persistent -> vm.setAutoBccPersistent(persistent) },
-                            onAdjustDay = { daysAgo, add, delta -> vm.adjustAnalyticsDay(daysAgo, add, delta) },
-                            onWipeAnalytics = { vm.wipeAllAnalytics() },
-                            onOpenOwnerMode = { vm.setOwnerModalOpen(true) }
-                        )
-                    }
-
-                    if (state.layout.showSectionACard) {
-                        SendConsoleCard(vm = vm, state = state, flattener = flattener)
-                    }
-
-                    // Active Queue / AI Outreach / Owner Queue
-                    when {
-                        state.aiPanelOpen -> AIOutreachPanel(vm = vm, state = state)
-                        state.ownerConfig.useOwnerQueueInNormalMode && state.ownerEmails.isNotEmpty() ->
-                            OwnerQueuePreviewSection(vm = vm, state = state)
-                        else -> NextRowPreviewSection(vm = vm, state = state)
-                    }
-
-                    if (state.layout.showWeeklyVictoryCard) {
-                        WeeklyVictorySummarySection(
-                            userName = state.userName,
-                            analyticsTimestamps = state.analyticsTimestamps,
-                            lifetimeTotal = state.lifetimeTierCount,
-                            onOpenVictoryModal = { showVictoryModal = true }
-                        )
-                    }
-
-                    if (state.layout.showLifetimeTierFooter) {
-                        LifetimeTierFooter(
-                            lifetimeTotal = state.lifetimeTierCount,
-                            onCelebrate = { vm.triggerManualConfetti() }
-                        )
-                    }
-
-                    val showFloatingSend = state.dragSendUnlocked || state.hasCustomDragPos
-                    Spacer(Modifier.height(if (showFloatingSend) 82.dp else 16.dp))
                 }
             }
 
@@ -421,7 +508,6 @@ fun MainScreen(
                 )
             }
         }
-    }
 
     if (state.showNameModal) {
         UserNameModal(
