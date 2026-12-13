@@ -534,12 +534,14 @@ private fun DrawerLeadIngestSection(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ActionButton(
-                text = "Upload .csv / .xlsx",
+                text = if (state.isParsingFile) "Importing…" else "Upload .csv / .xlsx",
+                enabled = !state.isParsingFile,
                 color = p.sky,
                 onClick = onPickLeadFile
             )
             CompactOutlinedButton(
                 text = "Paste emails",
+                enabled = !state.isParsingFile,
                 onClick = { showPasteModal = true }
             )
         }
@@ -1043,11 +1045,11 @@ private fun DrawerDedupeValidationSection(vm: OutreachViewModel, state: Workspac
         LayoutToggle("Also match by domain", state.dedupeMatchDomains) { vm.setDedupeConfig(state.dedupeEnabled, it) }
         Text("History: ${state.sentEmailHistory.size} emails · ${state.sentDomainHistory.size} domains", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textMuted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CompactOutlinedButton("Skip contacted", onClick = { vm.skipAllPreviouslyContacted() })
+            CompactOutlinedButton("Skip contacted", enabled = !state.isBusyOperation, onClick = { vm.skipAllPreviouslyContacted() })
             if (!confirmClear) {
-                CompactOutlinedButton("Clear history", textColor = p.error, onClick = { confirmClear = true })
+                CompactOutlinedButton("Clear history", enabled = !state.isBusyOperation, textColor = p.error, onClick = { confirmClear = true })
             } else {
-                CompactButton("Confirm wipe", containerColor = p.error, onClick = { vm.clearContactHistory(); confirmClear = false })
+                CompactButton("Confirm wipe", enabled = !state.isBusyOperation, containerColor = p.error, onClick = { vm.clearContactHistory(); confirmClear = false })
             }
         }
         Divider()

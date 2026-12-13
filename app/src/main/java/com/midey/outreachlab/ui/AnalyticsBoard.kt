@@ -23,6 +23,7 @@ import com.midey.outreachlab.ui.components.CompactButton
 import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.FilterPillButton
 import com.midey.outreachlab.ui.components.GlowCard
+import com.midey.outreachlab.ui.components.GlowProgressBar
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.utils.SecretCodes
 import com.midey.outreachlab.utils.VictoryCardRenderer
@@ -307,11 +308,11 @@ private fun AnalyticsChallengeDialog(
                     color = p.textMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
-                LinearProgressIndicator(
+                GlowProgressBar(
                     progress = (progress.toFloat() / SecretCodes.RESET_CHALLENGE_TARGET).coerceIn(0f, 1f),
+                    height = 6.dp,
                     color = p.sky,
-                    trackColor = p.surface2,
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                    trackColor = p.surface2
                 )
                 OutlinedTextField(
                     value = inputText,

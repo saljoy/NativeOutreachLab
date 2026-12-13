@@ -251,16 +251,17 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
     suspend fun loadCampaignRows(campaignId: String): List<LeadRowItem> = withContext(Dispatchers.IO) {
         val out = mutableListOf<LeadRowItem>()
         val pageSize = 5000
-        var offset = 0
+        var lastRowIndex = -1
         while (true) {
             var fetched = 0
             readableDatabase.rawQuery(
-                "SELECT row_index, row_json, row_state, validity_status FROM $T_LEAD_ROWS WHERE campaign_id = ? ORDER BY row_index ASC LIMIT $pageSize OFFSET $offset",
-                arrayOf(campaignId)
+                "SELECT row_index, row_json, row_state, validity_status FROM $T_LEAD_ROWS WHERE campaign_id = ? AND row_index > ? ORDER BY row_index ASC LIMIT $pageSize",
+                arrayOf(campaignId, lastRowIndex.toString())
             ).use { c ->
                 while (c.moveToNext()) {
                     fetched++
                     val idx = c.getInt(0)
+                    lastRowIndex = idx
                     val data = deserializeRowMap(c.getString(1))
                     val state = RowState.fromDb(c.getString(2))
                     val validity = c.getString(3) ?: "unchecked"
@@ -268,7 +269,6 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
                 }
             }
             if (fetched < pageSize) break
-            offset += pageSize
         }
         out
     }

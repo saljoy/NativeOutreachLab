@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.midey.outreachlab.data.LeadRowItem
 import com.midey.outreachlab.data.RowState
+import com.midey.outreachlab.data.WorkspaceUiState
 import com.midey.outreachlab.ui.components.ActionButton
 import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.GlowCard
@@ -41,6 +43,7 @@ import com.midey.outreachlab.utils.EmailIntentHelper
 import com.midey.outreachlab.utils.LeadDeduplicator
 import com.midey.outreachlab.utils.TemplateEngine
 import com.midey.outreachlab.utils.ValidityStatus
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -53,9 +56,7 @@ fun NextRowPreviewSection(
     val p = LocalGlowPalette.current
     val context = LocalContext.current
     val nextIdx = state.activeQueueIndices.firstOrNull()
-    val nextRow = remember(nextIdx, state.allRows) {
-        if (nextIdx != null) state.allRows.firstOrNull { it.rowIndex == nextIdx } else null
-    }
+    val nextRow = if (nextIdx != null) state.rowByIndex[nextIdx] else null
 
     if (nextRow == null) {
         GlowCard(glowColor = p.borderSubtle) {
@@ -76,22 +77,6 @@ fun NextRowPreviewSection(
         emailH,
         camp.filters
     )
-    val (renderedSubject, renderedBody) = remember(
-        nextRow.rowIndex,
-        state.sendCounter,
-        state.htmlMode,
-        vm.subjectField.collectAsState().value.text,
-        vm.plainBodyField.collectAsState().value.text,
-        vm.htmlCodeField.collectAsState().value.text,
-        state.templates,
-        state.rotateSubjects,
-        state.rotateBodies,
-        state.normalSignatures,
-        state.dropTwoLetterParts,
-        camp.filters
-    ) {
-        vm.resolveNextSubjectAndBodyForRow(nextRow, toAddr)
-    }
 
     val dedupeLabel = vm.contactedDaysAgoLabel(nextRow)
     val validity = ValidityStatus.fromDb(nextRow.validityStatus)
@@ -228,102 +213,17 @@ fun NextRowPreviewSection(
 
         Spacer(Modifier.height(10.dp))
 
-        // Preview Box
-        Surface(
-            color = p.surface2,
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, p.borderSubtle),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "To: ${toAddr.ifBlank { "(missing)" }}",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
-                    color = p.textPrimary
-                )
-                Text(
-                    text = "Subject: $renderedSubject",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
-                    color = p.amber,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Divider(color = p.borderSubtle)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Preview (${previewZoom}%)",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 10.sp,
-                        color = p.textMuted
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CompactOutlinedButton("-", onClick = { previewZoom = (previewZoom - 10).coerceAtLeast(60) })
-                        CompactOutlinedButton("${previewZoom}%", textColor = if (previewZoom != 100) p.sky else p.textMuted, onClick = { previewZoom = 100 })
-                        CompactOutlinedButton("+", onClick = { previewZoom = (previewZoom + 10).coerceAtMost(200) })
-                    }
-                }
-                if (state.htmlMode) {
-                    val docHtml = remember(renderedBody, previewZoom) {
-                        "<!doctype html><html><head><meta charset=\"utf-8\"><style>body{margin:0;padding:10px;background:#fff;color:#111827;font-family:-apple-system,sans-serif;zoom:${previewZoom}%;}</style></head><body>$renderedBody</body></html>"
-                    }
-                    var isPreviewWebLoading by remember(previewRenderKey) { mutableStateOf(true) }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(170.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White)
-                    ) {
-                        key(previewRenderKey) {
-                            AndroidView(
-                                factory = { ctx ->
-                                    WebView(ctx).apply {
-                                        settings.javaScriptEnabled = false
-                                        installSafeWebViewClient(
-                                            this,
-                                            onPageLoading = { l -> post { isPreviewWebLoading = l } }
-                                        ) {
-                                            post { previewRenderKey++ }
-                                        }
-                                    }
-                                },
-                                update = { wv ->
-                                    if (wv.tag != docHtml) {
-                                        wv.tag = docHtml
-                                        isPreviewWebLoading = true
-                                        wv.loadDataWithBaseURL(null, docHtml, "text/html", "UTF-8", null)
-                                    }
-                                },
-                                onRelease = { safelyDestroyWebView(it) },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                        if (isPreviewWebLoading) {
-                            GlowProgressBar(
-                                height = 2.5.dp,
-                                color = p.sky,
-                                trackColor = Color.Transparent,
-                                modifier = Modifier.align(Alignment.TopCenter)
-                            )
-                        }
-                    }
-                } else {
-                    val scale = previewZoom / 100f
-                    Text(
-                        text = renderedBody,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = (12f * scale).sp,
-                        color = p.textPrimary,
-                        lineHeight = (17f * scale).sp
-                    )
-                }
-            }
-        }
+        // Preview Box (scoped & debounced on composer keystrokes)
+        NextRowPreviewBox(
+            vm = vm,
+            state = state,
+            nextRow = nextRow,
+            toAddr = toAddr,
+            previewZoom = previewZoom,
+            onZoomChange = { previewZoom = it },
+            previewRenderKey = previewRenderKey,
+            onIncrementRenderKey = { previewRenderKey++ }
+        )
 
         Spacer(Modifier.height(10.dp))
 
@@ -353,8 +253,9 @@ fun NextRowPreviewSection(
             CompactOutlinedButton(
                 text = "Copy subject & body",
                 onClick = {
-                    val plain = if (state.htmlMode) TemplateEngine.htmlToPlainText(renderedBody) else renderedBody
-                    EmailIntentHelper.copyPlainText(context, "Email Draft", "Subject: $renderedSubject\n\n$plain")
+                    val (subj, body) = vm.resolveNextSubjectAndBodyForRow(nextRow, toAddr)
+                    val plain = if (state.htmlMode) TemplateEngine.htmlToPlainText(body) else body
+                    EmailIntentHelper.copyPlainText(context, "Email Draft", "Subject: $subj\n\n$plain")
                     vm.showToast("Subject & body copied")
                 }
             )
@@ -362,18 +263,30 @@ fun NextRowPreviewSection(
             if (!state.dragSendUnlocked && !state.hasCustomDragPos) {
                 CompactOutlinedButton(
                     text = "Skip",
+                    enabled = !state.isPreparingSend,
                     onClick = { vm.skipLead(nextRow.rowIndex) }
                 )
                 ActionButton(
-                    text = "Send current",
+                    text = if (state.isPreparingSend) "Preparing…" else "Send current",
                     icon = Icons.Default.Send,
-                    enabled = !limitBlocked,
+                    enabled = !limitBlocked && !state.isPreparingSend,
                     color = if (state.ownerConfig.keepSendColorInNormalMode) {
                         parseHexColorOrNull(state.ownerConfig.sendColorHex) ?: p.amber
                     } else p.amber,
                     onClick = { vm.sendCurrentLead(context, nextRow.rowIndex) }
                 )
             }
+        }
+        if (state.isPreparingSend && !state.dragSendUnlocked && !state.hasCustomDragPos) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = if (state.htmlMode) "Flattening HTML & preparing email…" else "Preparing email…",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                color = p.sky
+            )
+            Spacer(Modifier.height(4.dp))
+            GlowProgressBar(color = p.sky, trackColor = p.surface1)
         }
 
         // Upcoming Leads Preview ("Up next (N)")
@@ -409,7 +322,7 @@ fun NextRowPreviewSection(
                     Spacer(Modifier.height(4.dp))
                     val cols = state.upcomingConfig.columns.ifEmpty { listOfNotNull(emailH.takeIf { it.isNotBlank() }, camp.domainHeader.takeIf { it.isNotBlank() }) }
                     upcomingIndices.forEach { idx ->
-                        val r = state.allRows.firstOrNull { it.rowIndex == idx } ?: return@forEach
+                        val r = state.rowByIndex[idx] ?: return@forEach
                         val summary = cols.mapNotNull { c -> r.data[c]?.takeIf { it.isNotBlank() } }.joinToString(" · ")
                         Row(
                             modifier = Modifier
@@ -439,6 +352,7 @@ fun DraggableFloatingSendOverlay(
     savedOffsetY: Float,
     resetSignal: Int,
     sendEnabled: Boolean,
+    isSending: Boolean = false,
     sendColor: Color,
     onPositionChange: (Float, Float) -> Unit,
     onSkip: () -> Unit,
@@ -520,13 +434,155 @@ fun DraggableFloatingSendOverlay(
                         Text("Reset", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = p.textMuted)
                     }
                 }
-                CompactOutlinedButton("Skip", onClick = onSkip)
+                CompactOutlinedButton("Skip", enabled = !isSending, onClick = onSkip)
                 ActionButton(
-                    text = "Send",
+                    text = if (isSending) "Sending…" else "Send",
                     icon = Icons.Default.Send,
-                    enabled = sendEnabled,
+                    enabled = sendEnabled && !isSending,
                     color = sendColor,
                     onClick = onSend
+                )
+            }
+        }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun NextRowPreviewBox(
+    vm: OutreachViewModel,
+    state: WorkspaceUiState,
+    nextRow: LeadRowItem,
+    toAddr: String,
+    previewZoom: Int,
+    onZoomChange: (Int) -> Unit,
+    previewRenderKey: Int,
+    onIncrementRenderKey: () -> Unit
+) {
+    val p = LocalGlowPalette.current
+    val subjectTfv by vm.subjectField.collectAsState()
+    val bodyTfv by (if (state.htmlMode) vm.htmlCodeField else vm.plainBodyField).collectAsState()
+    var debouncedSubject by remember { mutableStateOf(subjectTfv.text) }
+    var debouncedBody by remember { mutableStateOf(bodyTfv.text) }
+    LaunchedEffect(state.htmlMode) {
+        debouncedBody = bodyTfv.text
+    }
+    LaunchedEffect(subjectTfv.text, bodyTfv.text) {
+        if (debouncedSubject != subjectTfv.text || debouncedBody != bodyTfv.text) {
+            delay(180)
+            debouncedSubject = subjectTfv.text
+            debouncedBody = bodyTfv.text
+        }
+    }
+
+    val camp = state.activeCampaign
+    val (renderedSubject, renderedBody) = remember(
+        nextRow.rowIndex,
+        state.sendCounter,
+        state.htmlMode,
+        debouncedSubject,
+        debouncedBody,
+        state.templates,
+        state.rotateSubjects,
+        state.rotateBodies,
+        state.normalSignatures,
+        state.dropTwoLetterParts,
+        camp.filters
+    ) {
+        vm.resolveNextSubjectAndBodyForRow(nextRow, toAddr)
+    }
+
+    Surface(
+        color = p.surface2,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, p.borderSubtle),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "To: ${toAddr.ifBlank { "(missing)" }}",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                color = p.textPrimary
+            )
+            Text(
+                text = "Subject: $renderedSubject",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                color = p.amber,
+                fontWeight = FontWeight.SemiBold
+            )
+            Divider(color = p.borderSubtle)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Preview (${previewZoom}%)",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    color = p.textMuted
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CompactOutlinedButton("-", onClick = { onZoomChange((previewZoom - 10).coerceAtLeast(60)) })
+                    CompactOutlinedButton("${previewZoom}%", textColor = if (previewZoom != 100) p.sky else p.textMuted, onClick = { onZoomChange(100) })
+                    CompactOutlinedButton("+", onClick = { onZoomChange((previewZoom + 10).coerceAtMost(200)) })
+                }
+            }
+            if (state.htmlMode) {
+                val docHtml = remember(renderedBody, previewZoom) {
+                    "<!doctype html><html><head><meta charset=\"utf-8\"><style>body{margin:0;padding:10px;background:#fff;color:#111827;font-family:-apple-system,sans-serif;zoom:${previewZoom}%;}</style></head><body>$renderedBody</body></html>"
+                }
+                var isPreviewWebLoading by remember(previewRenderKey) { mutableStateOf(true) }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(170.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White)
+                ) {
+                    key(previewRenderKey) {
+                        AndroidView(
+                            factory = { ctx ->
+                                WebView(ctx).apply {
+                                    settings.javaScriptEnabled = false
+                                    installSafeWebViewClient(
+                                        this,
+                                        onPageLoading = { l -> post { isPreviewWebLoading = l } }
+                                    ) {
+                                        post { onIncrementRenderKey() }
+                                    }
+                                }
+                            },
+                            update = { wv ->
+                                if (wv.tag != docHtml) {
+                                    wv.tag = docHtml
+                                    isPreviewWebLoading = true
+                                    wv.loadDataWithBaseURL(null, docHtml, "text/html", "UTF-8", null)
+                                }
+                            },
+                            onRelease = { safelyDestroyWebView(it) },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    if (isPreviewWebLoading) {
+                        GlowProgressBar(
+                            height = 2.5.dp,
+                            color = p.sky,
+                            trackColor = Color.Transparent,
+                            modifier = Modifier.align(Alignment.TopCenter)
+                        )
+                    }
+                }
+            } else {
+                val scale = previewZoom / 100f
+                Text(
+                    text = renderedBody,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = (12f * scale).sp,
+                    color = p.textPrimary,
+                    lineHeight = (17f * scale).sp
                 )
             }
         }

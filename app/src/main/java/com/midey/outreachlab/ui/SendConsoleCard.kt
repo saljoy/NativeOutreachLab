@@ -59,10 +59,6 @@ fun SendConsoleCard(
     val p = LocalGlowPalette.current
     var consoleExpanded by remember { mutableStateOf(true) }
 
-    val subjectTfv by vm.subjectField.collectAsState()
-    val plainBodyTfv by vm.plainBodyField.collectAsState()
-    val htmlCodeTfv by vm.htmlCodeField.collectAsState()
-
     val camp = state.activeCampaign
     val layout = state.layout
 
@@ -110,10 +106,7 @@ fun SendConsoleCard(
                 if (layout.showBlockSubjectBody) {
                     ComposerBlock(
                         vm = vm,
-                        state = state,
-                        subjectTfv = subjectTfv,
-                        plainBodyTfv = plainBodyTfv,
-                        htmlCodeTfv = htmlCodeTfv
+                        state = state
                     )
                 }
 
@@ -121,34 +114,11 @@ fun SendConsoleCard(
                     LiveHtmlPreviewBlock(
                         vm = vm,
                         state = state,
-                        htmlCode = htmlCodeTfv.text,
                         flattener = flattener
                     )
                 }
 
-                // mailto: Length Indicator
-                val sampleRow = state.allRows.firstOrNull { it.rowIndex == state.testSampleRowId } ?: state.allRows.firstOrNull()
-                val emailH = camp.targetEmailHeader
-                val sampleTo = sampleRow?.data?.get(emailH) ?: "lead@example.com"
-                val (sSubj, sBody) = if (sampleRow != null) vm.resolveNextSubjectAndBodyForRow(sampleRow, sampleTo)
-                else subjectTfv.text to plainBodyTfv.text
-                val mailtoLen = TemplateEngine.buildMailto(sampleTo, sSubj, if (state.htmlMode) "" else sBody).length
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = if (state.htmlMode) "html mode · body sent via clipboard" else "mailto length: $mailtoLen chars",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        color = if (!state.htmlMode && mailtoLen > 2000) p.amber else p.textMuted
-                    )
-                    if (!state.htmlMode && mailtoLen > 2000) {
-                        MonoBadge("Approaching mobile link limit", p.amber)
-                    }
-                }
+                MailtoLengthIndicator(vm = vm, state = state)
             }
         }
     }
@@ -219,11 +189,11 @@ internal fun SendLimitContent(vm: OutreachViewModel, state: WorkspaceUiState) {
             Switch(checked = sl.stopAtLimit, onCheckedChange = { vm.updateSendLimit(sl.copy(stopAtLimit = it)) })
         }
         Text("This batch: ${sl.sentInBatch} / ${sl.limitCount} sent", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textMuted)
-        LinearProgressIndicator(
+        GlowProgressBar(
             progress = if (sl.limitCount > 0) (sl.sentInBatch.toFloat() / sl.limitCount).coerceIn(0f, 1f) else 0f,
+            height = 6.dp,
             color = p.amber,
-            trackColor = p.surface1,
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+            trackColor = p.surface1
         )
     }
 }
@@ -524,21 +494,32 @@ internal fun SpamLinkHealthContent(
         } else {
                 report.flaggedTerms.distinctBy { it.term }.forEach { m ->
                     val sug = state.termSuggestions[m.term]
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
-                            Text("Trigger (${m.source}): \"${m.term}\"", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.amber)
+                    val isTermLoading = m.term in state.loadingSpamTerms
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                                Text("Trigger (${m.source}): \"${m.term}\"", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.amber)
+                                if (sug != null) {
+                                    Text("Suggestion: ${m.term} → $sug", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.success)
+                                }
+                            }
                             if (sug != null) {
-                                Text("Suggestion: ${m.term} → $sug", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.success)
+                                CompactOutlinedButton("Replace", textColor = p.success, onClick = { vm.replaceSpamTerm(m.term, sug) })
+                            } else {
+                                CompactOutlinedButton(
+                                    text = if (isTermLoading) "Loading…" else "Suggest",
+                                    enabled = !isTermLoading,
+                                    textColor = p.sky,
+                                    onClick = { vm.suggestSpamReplacement(m.term) }
+                                )
                             }
                         }
-                        if (sug != null) {
-                            CompactOutlinedButton("Replace", textColor = p.success, onClick = { vm.replaceSpamTerm(m.term, sug) })
-                        } else {
-                            CompactOutlinedButton("Suggest", textColor = p.sky, onClick = { vm.suggestSpamReplacement(m.term) })
+                        if (isTermLoading) {
+                            GlowProgressBar(height = 2.5.dp, color = p.sky, trackColor = p.surface1)
                         }
                     }
                 }
@@ -564,14 +545,19 @@ internal fun SpamLinkHealthContent(
                     onClick = { vm.suggestCleanerVersion() }
                 )
                 CompactOutlinedButton(
-                    text = "Check with AI",
+                    text = if (state.spamAiLoading) "Checking…" else "Check with AI",
                     enabled = !state.spamAiLoading,
                     onClick = { vm.runAiSpamCheck() }
                 )
             }
 
             if (state.spamAiLoading) {
-                Text("Running AI check…", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = p.sky)
+                Text(
+                    text = state.spamAiActionLabel.ifBlank { "Running AI check…" },
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    color = p.sky
+                )
                 GlowProgressBar(color = p.sky, trackColor = p.surface1)
             }
 
@@ -591,7 +577,11 @@ internal fun SpamLinkHealthContent(
                             CompactOutlinedButton("Use body", onClick = { vm.applySpamSuggestion(false, true) })
                             CompactButton("Use both", onClick = { vm.applySpamSuggestion(true, true) })
                             CompactOutlinedButton("Undo", onClick = { vm.undoSpamSuggestion() })
-                            CompactOutlinedButton("Regenerate", onClick = { vm.suggestCleanerVersion() })
+                            CompactOutlinedButton(
+                                text = if (state.spamAiLoading) "Working…" else "Regenerate",
+                                enabled = !state.spamAiLoading,
+                                onClick = { vm.suggestCleanerVersion() }
+                            )
                             CompactOutlinedButton("Dismiss", textColor = p.textMuted, onClick = { vm.dismissSpamSuggestion() })
                         }
                     }
@@ -619,16 +609,81 @@ internal fun SpamLinkHealthContent(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+private fun MailtoLengthIndicator(
+    vm: OutreachViewModel,
+    state: WorkspaceUiState
+) {
+    val p = LocalGlowPalette.current
+    if (state.htmlMode) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = "html mode · body sent via clipboard",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = p.textMuted
+            )
+        }
+        return
+    }
+    val rawSubject by vm.subjectField.collectAsState()
+    val rawBody by vm.plainBodyField.collectAsState()
+    var debouncedSubject by remember { mutableStateOf(rawSubject.text) }
+    var debouncedBody by remember { mutableStateOf(rawBody.text) }
+    LaunchedEffect(rawSubject.text, rawBody.text) {
+        delay(180)
+        debouncedSubject = rawSubject.text
+        debouncedBody = rawBody.text
+    }
+    val sampleRow = state.rowByIndex[state.testSampleRowId] ?: state.allRows.firstOrNull()
+    val emailH = state.activeCampaign.targetEmailHeader
+    val sampleTo = sampleRow?.data?.get(emailH) ?: "lead@example.com"
+    val mailtoLen = remember(
+        sampleRow?.rowIndex,
+        sampleTo,
+        debouncedSubject,
+        debouncedBody,
+        state.sendCounter,
+        state.templates,
+        state.rotateSubjects,
+        state.rotateBodies,
+        state.normalSignatures,
+        state.dropTwoLetterParts,
+        state.activeCampaign.filters
+    ) {
+        val (sSubj, sBody) = if (sampleRow != null) vm.resolveNextSubjectAndBodyForRow(sampleRow, sampleTo)
+        else debouncedSubject to debouncedBody
+        TemplateEngine.buildMailto(sampleTo, sSubj, sBody).length
+    }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = "mailto length: $mailtoLen chars",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            color = if (mailtoLen > 2000) p.amber else p.textMuted
+        )
+        if (mailtoLen > 2000) {
+            MonoBadge("Approaching mobile link limit", p.amber)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun ComposerBlock(
     vm: OutreachViewModel,
-    state: WorkspaceUiState,
-    subjectTfv: TextFieldValue,
-    plainBodyTfv: TextFieldValue,
-    htmlCodeTfv: TextFieldValue
+    state: WorkspaceUiState
 ) {
     val p = LocalGlowPalette.current
     val camp = state.activeCampaign
-    val sampleRow = state.allRows.firstOrNull { it.rowIndex == state.testSampleRowId } ?: state.allRows.firstOrNull()
+    val sampleRow = state.rowByIndex[state.testSampleRowId] ?: state.allRows.firstOrNull()
     val emailH = camp.targetEmailHeader
     val sampleEmail = sampleRow?.data?.get(emailH) ?: ""
     val derivedEmailName = TemplateEngine.deriveEmailName(sampleEmail, state.dropTwoLetterParts)
@@ -697,35 +752,20 @@ private fun ComposerBlock(
             }
         }
 
-        // Subject Field
-        OutlinedTextField(
-            value = subjectTfv,
-            onValueChange = { vm.onSubjectChange(it) },
-            label = { Text("Subject (supports {Hi|Hello} spintax)") },
-            textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .onFocusChanged { if (it.isFocused) vm.lastFocusedField = ComposerFocusField.SUBJECT }
+        // Subject Field (isolated recomposition scope)
+        SubjectFieldBox(
+            vm = vm,
+            spintaxLoadingField = state.spintaxLoadingField,
+            activeProviderLabel = state.activeProvider.label
         )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            CompactOutlinedButton("✦ Spintax subject", textColor = p.sky, onClick = { vm.generateSpintaxForField(ComposerFocusField.SUBJECT) })
-        }
 
-        // Plain-Text or Dual HTML Editor
+        // Plain-Text or Dual HTML Editor (isolated recomposition scopes)
         if (!state.htmlMode) {
-            OutlinedTextField(
-                value = plainBodyTfv,
-                onValueChange = { vm.onPlainBodyChange(it) },
-                label = { Text("Plain-Text Body") },
-                minLines = 5,
-                textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onFocusChanged { if (it.isFocused) vm.lastFocusedField = ComposerFocusField.PLAIN_BODY }
+            PlainBodyEditorBox(
+                vm = vm,
+                spintaxLoadingField = state.spintaxLoadingField,
+                activeProviderLabel = state.activeProvider.label
             )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                CompactOutlinedButton("✦ Spintax body", textColor = p.sky, onClick = { vm.generateSpintaxForField(ComposerFocusField.PLAIN_BODY) })
-            }
         } else {
             if (state.layout.showHtmlModeTabs) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -733,36 +773,7 @@ private fun ComposerBlock(
                     FilterPillButton("Visual", htmlEditorTab == 1, { htmlEditorTab = 1 }, modifier = Modifier.weight(1f))
                 }
             }
-            if (htmlEditorTab == 0) {
-                if (state.layout.showFormattingTools) {
-                    HtmlCodeRichToolsBar(codeValue = htmlCodeTfv, onCodeChange = { vm.onHtmlCodeChange(it) })
-                }
-                OutlinedTextField(
-                    value = htmlCodeTfv,
-                    onValueChange = { vm.onHtmlCodeChange(it) },
-                    label = { Text("HTML Source") },
-                    minLines = 7,
-                    textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { if (it.isFocused) vm.lastFocusedField = ComposerFocusField.HTML_CODE }
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    CompactOutlinedButton("✦ Spintax HTML", textColor = p.sky, onClick = { vm.generateSpintaxForField(ComposerFocusField.HTML_CODE) })
-                }
-            } else {
-                VisualHtmlEditorPanel(
-                    htmlValue = htmlCodeTfv.text,
-                    savedColors = state.savedColors,
-                    savedBlocks = state.savedBlocks,
-                    showFormattingTools = state.layout.showFormattingTools,
-                    onHtmlChanged = { vm.onVisualHtmlChange(it) },
-                    onSaveColor = { vm.saveCustomColor(it) },
-                    onSaveBlock = { n, h -> vm.saveReusableBlock(n, h) },
-                    onDeleteBlock = { vm.deleteSavedBlock(it) },
-                    onToast = { vm.showToast(it) }
-                )
-            }
+            HtmlEditorContainer(vm = vm, state = state, htmlEditorTab = htmlEditorTab)
         }
 
         // Signature Footer
@@ -815,30 +826,184 @@ private fun ComposerBlock(
         }
         }
 
-        // Unknown Token Warning
-        val currentBody = if (state.htmlMode) htmlCodeTfv.text else plainBodyTfv.text
-        val unknowns = remember(subjectTfv.text, currentBody, camp.headers) {
-            if (camp.headers.isEmpty()) emptyList()
-            else TemplateEngine.findUnknownTokens("${subjectTfv.text}\n$currentBody", camp.headers)
+        // Unknown Token Warning (debounced, isolated recomposition scope)
+        UnknownTokensBanner(vm = vm, htmlMode = state.htmlMode, headers = camp.headers)
+    }
+}
+
+@Composable
+private fun SubjectFieldBox(
+    vm: OutreachViewModel,
+    spintaxLoadingField: ComposerFocusField?,
+    activeProviderLabel: String
+) {
+    val p = LocalGlowPalette.current
+    val subjectTfv by vm.subjectField.collectAsState()
+    val isLoading = spintaxLoadingField == ComposerFocusField.SUBJECT
+    OutlinedTextField(
+        value = subjectTfv,
+        onValueChange = { vm.onSubjectChange(it) },
+        label = { Text("Subject (supports {Hi|Hello} spintax)") },
+        textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { if (it.isFocused) vm.lastFocusedField = ComposerFocusField.SUBJECT }
+    )
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        CompactOutlinedButton(
+            text = if (isLoading) "Generating…" else "✦ Spintax subject",
+            enabled = spintaxLoadingField == null,
+            textColor = p.sky,
+            onClick = { vm.generateSpintaxForField(ComposerFocusField.SUBJECT) }
+        )
+    }
+    if (isLoading) {
+        Text(
+            text = "Generating spintax with $activeProviderLabel…",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            color = p.sky
+        )
+        GlowProgressBar(color = p.sky, trackColor = p.surface1)
+    }
+}
+
+@Composable
+private fun PlainBodyEditorBox(
+    vm: OutreachViewModel,
+    spintaxLoadingField: ComposerFocusField?,
+    activeProviderLabel: String
+) {
+    val p = LocalGlowPalette.current
+    val plainBodyTfv by vm.plainBodyField.collectAsState()
+    val isLoading = spintaxLoadingField == ComposerFocusField.PLAIN_BODY
+    OutlinedTextField(
+        value = plainBodyTfv,
+        onValueChange = { vm.onPlainBodyChange(it) },
+        label = { Text("Plain-Text Body") },
+        minLines = 5,
+        textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { if (it.isFocused) vm.lastFocusedField = ComposerFocusField.PLAIN_BODY }
+    )
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        CompactOutlinedButton(
+            text = if (isLoading) "Generating…" else "✦ Spintax body",
+            enabled = spintaxLoadingField == null,
+            textColor = p.sky,
+            onClick = { vm.generateSpintaxForField(ComposerFocusField.PLAIN_BODY) }
+        )
+    }
+    if (isLoading) {
+        Text(
+            text = "Generating spintax with $activeProviderLabel…",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            color = p.sky
+        )
+        GlowProgressBar(color = p.sky, trackColor = p.surface1)
+    }
+}
+
+@Composable
+private fun HtmlEditorContainer(
+    vm: OutreachViewModel,
+    state: WorkspaceUiState,
+    htmlEditorTab: Int
+) {
+    val p = LocalGlowPalette.current
+    val htmlCodeTfv by vm.htmlCodeField.collectAsState()
+    val isHtmlSpintaxLoading = state.spintaxLoadingField == ComposerFocusField.HTML_CODE ||
+        state.spintaxLoadingField == ComposerFocusField.VISUAL_HTML
+    if (htmlEditorTab == 0) {
+        if (state.layout.showFormattingTools) {
+            HtmlCodeRichToolsBar(codeValue = htmlCodeTfv, onCodeChange = { vm.onHtmlCodeChange(it) })
         }
-        if (unknowns.isNotEmpty()) {
-            Surface(
-                color = p.amber.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, p.amber.copy(alpha = 0.5f)),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                val msg = unknowns.joinToString(", ") { (tok, sug) ->
-                    if (sug != null) "{$tok} (did you mean {$sug}?)" else "{$tok}"
-                }
-                Text(
-                    text = "Unknown tokens render blank: $msg",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    color = p.amber,
-                    modifier = Modifier.padding(8.dp)
-                )
+        OutlinedTextField(
+            value = htmlCodeTfv,
+            onValueChange = { vm.onHtmlCodeChange(it) },
+            label = { Text("HTML Source") },
+            minLines = 7,
+            textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { if (it.isFocused) vm.lastFocusedField = ComposerFocusField.HTML_CODE }
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            CompactOutlinedButton(
+                text = if (isHtmlSpintaxLoading) "Generating…" else "✦ Spintax HTML",
+                enabled = state.spintaxLoadingField == null,
+                textColor = p.sky,
+                onClick = { vm.generateSpintaxForField(ComposerFocusField.HTML_CODE) }
+            )
+        }
+        if (isHtmlSpintaxLoading) {
+            Text(
+                text = "Generating spintax with ${state.activeProvider.label}…",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                color = p.sky
+            )
+            GlowProgressBar(color = p.sky, trackColor = p.surface1)
+        }
+    } else {
+        VisualHtmlEditorPanel(
+            htmlValue = htmlCodeTfv.text,
+            savedColors = state.savedColors,
+            savedBlocks = state.savedBlocks,
+            showFormattingTools = state.layout.showFormattingTools,
+            onHtmlChanged = { vm.onVisualHtmlChange(it) },
+            onSaveColor = { vm.saveCustomColor(it) },
+            onSaveBlock = { n, h -> vm.saveReusableBlock(n, h) },
+            onDeleteBlock = { vm.deleteSavedBlock(it) },
+            onToast = { vm.showToast(it) }
+        )
+    }
+}
+
+@Composable
+private fun UnknownTokensBanner(
+    vm: OutreachViewModel,
+    htmlMode: Boolean,
+    headers: List<String>
+) {
+    if (headers.isEmpty()) return
+    val p = LocalGlowPalette.current
+    val subjectTfv by vm.subjectField.collectAsState()
+    val bodyTfv by (if (htmlMode) vm.htmlCodeField else vm.plainBodyField).collectAsState()
+    var debouncedSubject by remember { mutableStateOf(subjectTfv.text) }
+    var debouncedBody by remember { mutableStateOf(bodyTfv.text) }
+    LaunchedEffect(htmlMode) {
+        debouncedBody = bodyTfv.text
+    }
+    LaunchedEffect(subjectTfv.text, bodyTfv.text) {
+        if (debouncedSubject != subjectTfv.text || debouncedBody != bodyTfv.text) {
+            delay(220)
+            debouncedSubject = subjectTfv.text
+            debouncedBody = bodyTfv.text
+        }
+    }
+    val unknowns = remember(debouncedSubject, debouncedBody, headers) {
+        TemplateEngine.findUnknownTokens("$debouncedSubject\n$debouncedBody", headers)
+    }
+    if (unknowns.isNotEmpty()) {
+        Surface(
+            color = p.amber.copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, p.amber.copy(alpha = 0.5f)),
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            val msg = unknowns.joinToString(", ") { (tok, sug) ->
+                if (sug != null) "{$tok} (did you mean {$sug}?)" else "{$tok}"
             }
+            Text(
+                text = "Unknown tokens render blank: $msg",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = p.amber,
+                modifier = Modifier.padding(8.dp)
+            )
         }
     }
 }
@@ -867,7 +1032,6 @@ private fun TokenChip(token: String, sample: String, accent: Color, onClick: () 
 private fun LiveHtmlPreviewBlock(
     vm: OutreachViewModel,
     state: WorkspaceUiState,
-    htmlCode: String,
     flattener: HtmlClipboardFlattener
 ) {
     val p = LocalGlowPalette.current
@@ -881,11 +1045,21 @@ private fun LiveHtmlPreviewBlock(
     var isFlatteningCopy by remember { mutableStateOf(false) }
     var isPreviewWebLoading by remember(renderRecoveryKey) { mutableStateOf(true) }
 
-    val sampleRow = state.allRows.firstOrNull { it.rowIndex == state.testSampleRowId } ?: state.allRows.firstOrNull()
+    val rawHtmlCode by vm.htmlCodeField.collectAsState()
+    var debouncedHtmlCode by remember { mutableStateOf(rawHtmlCode.text) }
+    LaunchedEffect(rawHtmlCode.text, previewExpanded) {
+        if (!previewExpanded) return@LaunchedEffect
+        if (debouncedHtmlCode != rawHtmlCode.text) {
+            delay(200)
+            debouncedHtmlCode = rawHtmlCode.text
+        }
+    }
+
+    val sampleRow = state.rowByIndex[state.testSampleRowId] ?: state.allRows.firstOrNull()
     val sampleEmail = sampleRow?.data?.get(state.activeCampaign.targetEmailHeader) ?: ""
-    val rendered = remember(htmlCode, sampleRow, state.dropTwoLetterParts, state.activeCampaign.filters, state.normalSignatures) {
+    val rendered = remember(debouncedHtmlCode, sampleRow, state.sendCounter, state.dropTwoLetterParts, state.activeCampaign.filters, state.normalSignatures) {
         val base = TemplateEngine.autoFormatHtml(
-            TemplateEngine.renderTemplate(htmlCode, sampleRow?.data, sampleEmail, state.sendCounter, state.dropTwoLetterParts, state.activeCampaign.filters)
+            TemplateEngine.renderTemplate(debouncedHtmlCode, sampleRow?.data, sampleEmail, state.sendCounter, state.dropTwoLetterParts, state.activeCampaign.filters)
         )
         val sig = state.normalSignatures.firstOrNull { it.isNotBlank() }.orEmpty()
         if (sig.isNotBlank()) TemplateEngine.appendSignature(base, sig, true) else base
@@ -1007,7 +1181,7 @@ internal fun TestSandboxContent(vm: OutreachViewModel, state: WorkspaceUiState) 
     val context = LocalContext.current
 
     val recipients = TemplateEngine.extractPastedEmails(state.testRecipientText)
-    val sampleRow = state.allRows.firstOrNull { it.rowIndex == state.testSampleRowId } ?: state.allRows.firstOrNull()
+    val sampleRow = state.rowByIndex[state.testSampleRowId] ?: state.allRows.firstOrNull()
     val firstAddr = recipients.firstOrNull() ?: "test@example.com"
     val (subjPreview, bodyPreview) = if (sampleRow != null) vm.resolveNextSubjectAndBodyForRow(sampleRow, firstAddr)
     else vm.subjectField.collectAsState().value.text to vm.plainBodyField.collectAsState().value.text
@@ -1065,11 +1239,20 @@ internal fun TestSandboxContent(vm: OutreachViewModel, state: WorkspaceUiState) 
         ) {
             CompactOutlinedButton("Generate test emails", onClick = { vm.generateTestChips() })
             ActionButton(
-                text = "Send to all at once",
-                enabled = recipients.isNotEmpty(),
+                text = if (state.isPreparingSend) "Preparing…" else "Send to all at once",
+                enabled = recipients.isNotEmpty() && !state.isPreparingSend,
                 color = p.amber,
                 onClick = { vm.sendTestDraft(context, recipients.joinToString(",")) }
             )
+        }
+        if (state.isPreparingSend) {
+            Text(
+                text = if (state.htmlMode) "Flattening HTML & preparing email…" else "Opening email app…",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                color = p.sky
+            )
+            GlowProgressBar(color = p.sky, trackColor = p.surface1)
         }
 
         if (state.testGeneratedChips.isNotEmpty()) {

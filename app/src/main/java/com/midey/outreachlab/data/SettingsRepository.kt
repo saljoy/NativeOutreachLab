@@ -1,6 +1,7 @@
 package com.midey.outreachlab.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -108,6 +109,14 @@ class SettingsRepository(private val context: Context) {
         val SAVED_COLORS_JSON = stringPreferencesKey("saved_colors_json")
         val SAVED_BLOCKS_JSON = stringPreferencesKey("saved_blocks_json")
 
+        const val FAST_SUBJECT_DRAFT = "subject_draft"
+        const val FAST_BODY_DRAFT = "body_draft"
+        const val FAST_HTML_DRAFT = "html_draft"
+        const val FAST_SEND_COUNTER = "send_counter"
+        const val FAST_LIFETIME_TIER_COUNT = "lifetime_tier_count"
+        const val FAST_SEND_LIMIT_SENT = "send_limit_sent"
+        const val FAST_NORMAL_SIG_INDEX = "normal_sig_index"
+
         fun serializeLayoutConfig(c: HomepageLayoutConfig): String = JSONObject().apply {
             put("showGreetingHeader", c.showGreetingHeader)
             put("greetingDurationSeconds", c.greetingDurationSeconds)
@@ -203,6 +212,38 @@ class SettingsRepository(private val context: Context) {
         deserializeProviders(prefs[PROVIDERS_JSON] ?: "")
     }
 
+    private val fastPrefs: SharedPreferences by lazy {
+        context.applicationContext.getSharedPreferences("outreach_fast_state", Context.MODE_PRIVATE)
+    }
+
+    fun getFastString(key: String, fallback: String): String =
+        fastPrefs.getString(key, null) ?: fallback
+
+    fun putFastString(key: String, value: String) {
+        fastPrefs.edit().putString(key, value).apply()
+    }
+
+    fun getFastInt(key: String, fallback: Int): Int =
+        if (fastPrefs.contains(key)) fastPrefs.getInt(key, fallback) else fallback
+
+    fun putFastInt(key: String, value: Int) {
+        fastPrefs.edit().putInt(key, value).apply()
+    }
+
+    fun saveFastSendCounters(
+        sendCounter: Int,
+        lifetimeTierCount: Int,
+        sendLimitSent: Int,
+        normalSigIndex: Int
+    ) {
+        fastPrefs.edit()
+            .putInt(FAST_SEND_COUNTER, sendCounter)
+            .putInt(FAST_LIFETIME_TIER_COUNT, lifetimeTierCount)
+            .putInt(FAST_SEND_LIMIT_SENT, sendLimitSent)
+            .putInt(FAST_NORMAL_SIG_INDEX, normalSigIndex)
+            .apply()
+    }
+
     suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit(block)
     }
@@ -210,6 +251,13 @@ class SettingsRepository(private val context: Context) {
     suspend fun wipeWorkspaceData() {
         // Deliberately preserves: DARK_MODE, ACCENT_PRESET_INDEX, CUSTOM_PRIMARY_HEX, CUSTOM_ACTION_HEX,
         // LIFETIME_TIER_COUNT, USER_PIN, PIN_GATE_ENABLED, BIOMETRIC_ENABLED, USER_NAME, PROVIDERS_JSON, PROMPTS_JSON
+        fastPrefs.edit()
+            .remove(FAST_SUBJECT_DRAFT)
+            .remove(FAST_BODY_DRAFT)
+            .remove(FAST_HTML_DRAFT)
+            .remove(FAST_SEND_COUNTER)
+            .remove(FAST_SEND_LIMIT_SENT)
+            .apply()
         context.dataStore.edit { prefs ->
             prefs.remove(TEMPLATES_JSON)
             prefs.remove(ACTIVE_TEMPLATE_ID)

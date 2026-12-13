@@ -43,6 +43,10 @@ data class WorkspaceUiState(
     val isTestingAiKeys: Boolean = false,
     val aiKeyProgressLabel: String = "",
     val aiKeyProgressFraction: Float? = null,
+    val spintaxLoadingField: ComposerFocusField? = null,
+    val loadingSpamTerms: Set<String> = emptySet(),
+    val spamAiActionLabel: String = "",
+    val isPreparingSend: Boolean = false,
     val inRecoveryMode: Boolean = false,
     val isPinUnlocked: Boolean = false,
     val pinGateEnabled: Boolean = true,
@@ -73,6 +77,7 @@ data class WorkspaceUiState(
     val campaigns: List<CampaignSnapshot> = emptyList(),
     val activeCampaign: CampaignSnapshot = CampaignSnapshot(id = "default", name = "Default Campaign"),
     val allRows: List<LeadRowItem> = emptyList(),
+    val rowByIndex: Map<Int, LeadRowItem> = emptyMap(),
     val queueViewFilter: QueueViewFilter = QueueViewFilter.ALL,
     val jumpToRow: Int? = null,
     val startFromRow: Int? = null,
@@ -163,6 +168,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
     var lastFocusedField: ComposerFocusField = ComposerFocusField.PLAIN_BODY
 
     private var draftSaveJob: Job? = null
+    private var queueJob: Job? = null
     private var dragSaveJob: Job? = null
     private var toastJob: Job? = null
     private var validityJob: Job? = null
@@ -205,12 +211,21 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
             val htmlMode = prefs[SettingsRepository.HTML_MODE] ?: false
             val rotateSubjects = prefs[SettingsRepository.ROTATE_SUBJECTS] ?: false
             val rotateBodies = prefs[SettingsRepository.ROTATE_BODIES] ?: false
-            val sendCounter = prefs[SettingsRepository.SEND_COUNTER] ?: 0
+            val sendCounter = repo.getFastInt(SettingsRepository.FAST_SEND_COUNTER, prefs[SettingsRepository.SEND_COUNTER] ?: 0)
             val dropTwo = prefs[SettingsRepository.DROP_TWO_LETTER_PARTS] ?: true
 
-            val subjDraft = prefs[SettingsRepository.SUBJECT_DRAFT] ?: templates.firstOrNull { it.id == activeTemplateId }?.subject ?: "Quick question, {first_name}"
-            val bodyDraft = prefs[SettingsRepository.BODY_DRAFT] ?: templates.firstOrNull { it.id == activeTemplateId }?.plainTextBody ?: "Hi {first_name},\n\nNoticed {company} — wanted to reach out."
-            val htmlDraft = prefs[SettingsRepository.HTML_DRAFT] ?: templates.firstOrNull { it.id == activeTemplateId }?.htmlBody ?: "<div style=\"font-family:system-ui;line-height:1.55\">\n  <p>Hi {first_name},</p>\n  <p>Wanted to reach out about <b>{company}</b>.</p>\n</div>"
+            val subjDraft = repo.getFastString(
+                SettingsRepository.FAST_SUBJECT_DRAFT,
+                prefs[SettingsRepository.SUBJECT_DRAFT] ?: templates.firstOrNull { it.id == activeTemplateId }?.subject ?: "Quick question, {first_name}"
+            )
+            val bodyDraft = repo.getFastString(
+                SettingsRepository.FAST_BODY_DRAFT,
+                prefs[SettingsRepository.BODY_DRAFT] ?: templates.firstOrNull { it.id == activeTemplateId }?.plainTextBody ?: "Hi {first_name},\n\nNoticed {company} — wanted to reach out."
+            )
+            val htmlDraft = repo.getFastString(
+                SettingsRepository.FAST_HTML_DRAFT,
+                prefs[SettingsRepository.HTML_DRAFT] ?: templates.firstOrNull { it.id == activeTemplateId }?.htmlBody ?: "<div style=\"font-family:system-ui;line-height:1.55\">\n  <p>Hi {first_name},</p>\n  <p>Wanted to reach out about <b>{company}</b>.</p>\n</div>"
+            )
 
             subjectField.value = TextFieldValue(subjDraft, TextRange(subjDraft.length))
             plainBodyField.value = TextFieldValue(bodyDraft, TextRange(bodyDraft.length))
@@ -225,7 +240,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 limitCount = prefs[SettingsRepository.SEND_LIMIT_COUNT] ?: 50,
                 ringAlarm = prefs[SettingsRepository.SEND_LIMIT_ALARM] ?: true,
                 stopAtLimit = prefs[SettingsRepository.SEND_LIMIT_STOP] ?: false,
-                sentInBatch = prefs[SettingsRepository.SEND_LIMIT_SENT] ?: 0
+                sentInBatch = repo.getFastInt(SettingsRepository.FAST_SEND_LIMIT_SENT, prefs[SettingsRepository.SEND_LIMIT_SENT] ?: 0)
             )
             val autoBcc = AutoBccConfig(
                 unlockedUntilHidden = prefs[SettingsRepository.BCC_UNLOCKED_PERSISTENT] ?: false,
@@ -267,7 +282,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 normalSignatures = repo.deserializeStringList(prefs[SettingsRepository.NORMAL_SIGNATURES_JSON] ?: ""),
                 normalRotateSignatures = prefs[SettingsRepository.NORMAL_ROTATE_SIGS] ?: false,
                 normalSignatureMode = prefs[SettingsRepository.NORMAL_SIG_MODE] ?: "sequential",
-                normalSignatureIndex = prefs[SettingsRepository.NORMAL_SIG_INDEX] ?: 0,
+                normalSignatureIndex = repo.getFastInt(SettingsRepository.FAST_NORMAL_SIG_INDEX, prefs[SettingsRepository.NORMAL_SIG_INDEX] ?: 0),
                 hideContacted = prefs[SettingsRepository.HIDE_CONTACTED] ?: false,
                 hideInvalid = prefs[SettingsRepository.HIDE_INVALID] ?: false,
                 filterPresets = repo.deserializeFilterPresets(prefs[SettingsRepository.FILTER_PRESETS_JSON] ?: "", db),
@@ -277,7 +292,10 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 dedupeEnabled = prefs[SettingsRepository.DEDUPE_ENABLED] ?: true,
                 dedupeMatchDomains = prefs[SettingsRepository.DEDUPE_MATCH_DOMAINS] ?: false,
                 validityEnabled = prefs[SettingsRepository.VALIDITY_ENABLED] ?: false,
-                lifetimeTierCount = prefs[SettingsRepository.LIFETIME_TIER_COUNT] ?: 0,
+                lifetimeTierCount = maxOf(
+                    prefs[SettingsRepository.LIFETIME_TIER_COUNT] ?: 0,
+                    repo.getFastInt(SettingsRepository.FAST_LIFETIME_TIER_COUNT, 0)
+                ),
                 activeProvider = activeProv,
                 providerConfigs = provConfigs,
                 outreachSenderName = prefs[SettingsRepository.OUTREACH_SENDER_NAME] ?: userName,
@@ -333,6 +351,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 val analytics = analyticsDeferred.await()
                 val ownerEmails = ownerEmailsDeferred.await()
 
+                val rowMap = rows.associateBy { it.rowIndex }
                 _state.update { cur ->
                     cur.copy(
                         startupProgress = 0.90f,
@@ -340,6 +359,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                         campaigns = campaigns,
                         activeCampaign = activeCamp,
                         allRows = rows,
+                        rowByIndex = rowMap,
                         sentEmailHistory = sentEmails,
                         sentDomainHistory = sentDomains,
                         analyticsTimestamps = analytics,
@@ -571,25 +591,25 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
 
     fun onSubjectChange(tfv: TextFieldValue) {
         subjectField.value = tfv
-        markDraftDirtyAndSave(SettingsRepository.SUBJECT_DRAFT, tfv.text)
+        markDraftDirtyAndSave(SettingsRepository.FAST_SUBJECT_DRAFT, tfv.text)
     }
 
     fun onPlainBodyChange(tfv: TextFieldValue) {
         plainBodyField.value = tfv
-        markDraftDirtyAndSave(SettingsRepository.BODY_DRAFT, tfv.text)
+        markDraftDirtyAndSave(SettingsRepository.FAST_BODY_DRAFT, tfv.text)
     }
 
     fun onHtmlCodeChange(tfv: TextFieldValue) {
         htmlCodeField.value = tfv
-        markDraftDirtyAndSave(SettingsRepository.HTML_DRAFT, tfv.text)
+        markDraftDirtyAndSave(SettingsRepository.FAST_HTML_DRAFT, tfv.text)
     }
 
     fun onVisualHtmlChange(newHtml: String) {
         htmlCodeField.value = TextFieldValue(newHtml, TextRange(newHtml.length))
-        markDraftDirtyAndSave(SettingsRepository.HTML_DRAFT, newHtml)
+        markDraftDirtyAndSave(SettingsRepository.FAST_HTML_DRAFT, newHtml)
     }
 
-    private fun markDraftDirtyAndSave(key: Preferences.Key<String>, value: String) {
+    private fun markDraftDirtyAndSave(fastKey: String, value: String) {
         val activeT = _state.value.templates.firstOrNull { it.id == _state.value.activeTemplateId }
         val dirty = activeT != null && (
             subjectField.value.text != activeT.subject ||
@@ -601,8 +621,8 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         }
         draftSaveJob?.cancel()
         draftSaveJob = viewModelScope.launch {
-            delay(350L)
-            repo.edit { it[key] = value }
+            delay(300L)
+            repo.putFastString(fastKey, value)
         }
     }
 
@@ -647,12 +667,12 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
             ) else it
         }
         _state.update { it.copy(templates = updated, isDraftUnsynced = false) }
+        repo.putFastString(SettingsRepository.FAST_SUBJECT_DRAFT, subjectField.value.text)
+        repo.putFastString(SettingsRepository.FAST_BODY_DRAFT, plainBodyField.value.text)
+        repo.putFastString(SettingsRepository.FAST_HTML_DRAFT, htmlCodeField.value.text)
         viewModelScope.launch {
             repo.edit {
                 it[SettingsRepository.TEMPLATES_JSON] = repo.serializeTemplates(updated)
-                it[SettingsRepository.SUBJECT_DRAFT] = subjectField.value.text
-                it[SettingsRepository.BODY_DRAFT] = plainBodyField.value.text
-                it[SettingsRepository.HTML_DRAFT] = htmlCodeField.value.text
             }
         }
         showToast("Template synced")
@@ -683,12 +703,12 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         plainBodyField.value = TextFieldValue(target.plainTextBody, TextRange(target.plainTextBody.length))
         htmlCodeField.value = TextFieldValue(target.htmlBody, TextRange(target.htmlBody.length))
         _state.update { it.copy(activeTemplateId = templateId, isDraftUnsynced = false) }
+        repo.putFastString(SettingsRepository.FAST_SUBJECT_DRAFT, target.subject)
+        repo.putFastString(SettingsRepository.FAST_BODY_DRAFT, target.plainTextBody)
+        repo.putFastString(SettingsRepository.FAST_HTML_DRAFT, target.htmlBody)
         viewModelScope.launch {
             repo.edit {
                 it[SettingsRepository.ACTIVE_TEMPLATE_ID] = templateId
-                it[SettingsRepository.SUBJECT_DRAFT] = target.subject
-                it[SettingsRepository.BODY_DRAFT] = target.plainTextBody
-                it[SettingsRepository.HTML_DRAFT] = target.htmlBody
             }
         }
     }
@@ -700,6 +720,9 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
             subjectField.value = TextFieldValue(updatedTemplate.subject)
             plainBodyField.value = TextFieldValue(updatedTemplate.plainTextBody)
             htmlCodeField.value = TextFieldValue(updatedTemplate.htmlBody)
+            repo.putFastString(SettingsRepository.FAST_SUBJECT_DRAFT, updatedTemplate.subject)
+            repo.putFastString(SettingsRepository.FAST_BODY_DRAFT, updatedTemplate.plainTextBody)
+            repo.putFastString(SettingsRepository.FAST_HTML_DRAFT, updatedTemplate.htmlBody)
             _state.update { it.copy(isDraftUnsynced = false) }
         }
         viewModelScope.launch { repo.edit { it[SettingsRepository.TEMPLATES_JSON] = repo.serializeTemplates(updated) } }
@@ -807,7 +830,8 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 val loaded = db.loadCampaignRows(campId)
-                _state.update { it.copy(allRows = loaded, isParsingFile = false, parseProgressFraction = 1f) }
+                val rowMap = loaded.associateBy { it.rowIndex }
+                _state.update { it.copy(allRows = loaded, rowByIndex = rowMap, isParsingFile = false, parseProgressFraction = 1f) }
                 recomputeQueue()
                 withContext(Dispatchers.Main) {
                     showToast("Loaded $totalCount leads from $fileName")
@@ -836,7 +860,8 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 db.replaceCampaignRows(campId, table.headers, table.rows, "email", "")
                 saveIngestedCampaignMetadata(table.headers, "email", "")
                 val loaded = db.loadCampaignRows(campId)
-                _state.update { it.copy(allRows = loaded, isParsingFile = false, parseProgressFraction = 1f) }
+                val rowMap = loaded.associateBy { it.rowIndex }
+                _state.update { it.copy(allRows = loaded, rowByIndex = rowMap, isParsingFile = false, parseProgressFraction = 1f) }
                 recomputeQueue()
                 showToast("Imported ${table.rows.size} pasted emails")
             } catch (t: Throwable) {
@@ -880,9 +905,10 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 db.upsertCampaign(bumped)
                 startBusy("Loading leads…", 0.65f)
                 val rows = db.loadCampaignRows(bumped.id)
+                val rowMap = rows.associateBy { it.rowIndex }
                 val camps = db.getAllCampaigns()
                 repo.edit { it[SettingsRepository.ACTIVE_CAMPAIGN_ID] = bumped.id }
-                _state.update { it.copy(activeCampaign = bumped, campaigns = camps, allRows = rows, jumpToRow = null, startFromRow = null) }
+                _state.update { it.copy(activeCampaign = bumped, campaigns = camps, allRows = rows, rowByIndex = rowMap, jumpToRow = null, startFromRow = null) }
                 recomputeQueue()
             } finally {
                 endBusy()
@@ -899,7 +925,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 db.upsertCampaign(c)
                 val camps = db.getAllCampaigns()
                 repo.edit { it[SettingsRepository.ACTIVE_CAMPAIGN_ID] = c.id }
-                _state.update { it.copy(activeCampaign = c, campaigns = camps, allRows = emptyList(), jumpToRow = null, startFromRow = null) }
+                _state.update { it.copy(activeCampaign = c, campaigns = camps, allRows = emptyList(), rowByIndex = emptyMap(), jumpToRow = null, startFromRow = null) }
                 recomputeQueue()
                 showToast("Created campaign \"$clean\"")
             } finally {
@@ -929,7 +955,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                     db.clearCampaignRows(current.id)
                     val reset = current.copy(headers = emptyList(), targetEmailHeader = "", domainHeader = "", filters = emptyList())
                     db.upsertCampaign(reset)
-                    _state.update { it.copy(activeCampaign = reset, allRows = emptyList()) }
+                    _state.update { it.copy(activeCampaign = reset, allRows = emptyList(), rowByIndex = emptyMap()) }
                     recomputeQueue()
                     showToast("Cleared campaign leads")
                 } finally {
@@ -945,8 +971,9 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 val remaining = db.getAllCampaigns()
                 val next = remaining.first()
                 val rows = db.loadCampaignRows(next.id)
+                val rowMap = rows.associateBy { it.rowIndex }
                 repo.edit { it[SettingsRepository.ACTIVE_CAMPAIGN_ID] = next.id }
-                _state.update { it.copy(activeCampaign = next, campaigns = remaining, allRows = rows) }
+                _state.update { it.copy(activeCampaign = next, campaigns = remaining, allRows = rows, rowByIndex = rowMap) }
                 recomputeQueue()
                 showToast("Deleted \"${current.name}\"")
             } finally {
@@ -1050,7 +1077,8 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
 
     fun recomputeQueue() {
         val snapshot = _state.value
-        viewModelScope.launch(Dispatchers.Default) {
+        queueJob?.cancel()
+        queueJob = viewModelScope.launch(Dispatchers.Default) {
             val rows = snapshot.allRows
             val camp = snapshot.activeCampaign
             val rules = camp.filters.filter { it.header.isNotBlank() }
@@ -1169,6 +1197,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
 
     fun updateSendLimit(config: SendLimitConfig) {
         _state.update { it.copy(sendLimit = config) }
+        repo.putFastInt(SettingsRepository.FAST_SEND_LIMIT_SENT, config.sentInBatch)
         viewModelScope.launch {
             repo.edit {
                 it[SettingsRepository.SEND_LIMIT_ENABLED] = config.enabled
@@ -1259,7 +1288,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         for (idx in st.activeQueueIndices) {
             if (indices.size >= limit) break
             if (idx == excludeRowIndex) continue
-            val row = st.allRows.getOrNull(idx) ?: continue
+            val row = st.rowByIndex[idx] ?: continue
             if (row.state != RowState.PENDING) continue
             val cleaned = TemplateEngine.cleanEmails(
                 row.data[emailH] ?: "",
@@ -1281,7 +1310,8 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
             showToast("Batch send limit reached (${st.sendLimit.sentInBatch}/${st.sendLimit.limitCount}). Click New Batch to continue.", isError = true)
             return
         }
-        val row = st.allRows.firstOrNull { it.rowIndex == rowIndex } ?: return
+        if (st.isPreparingSend) return
+        val row = st.rowByIndex[rowIndex] ?: return
         val emailH = st.activeCampaign.targetEmailHeader
         val toAddr = TemplateEngine.cleanEmails(
             row.data[emailH] ?: "",
@@ -1303,36 +1333,55 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         val allSentIndices = (listOf(rowIndex) + bccIndices).distinct()
         val allSentAddrs = (LeadDeduplicator.splitAddresses(toAddr) + bccAddrs).distinct()
 
+        _state.update { it.copy(isPreparingSend = true) }
         viewModelScope.launch {
-            if (st.htmlMode) {
-                val flattened = webViewHtmlFlattener?.invoke(body) ?: body
-                withContext(Dispatchers.Main) {
-                    showToast("Rich HTML copied — opening mail in 300ms…")
-                    EmailIntentHelper.copyHtmlAndLaunchMailto(context, toAddr, subj, flattened, bccCsv) {
-                        showToast("No email app found on device", isError = true)
+            try {
+                if (st.htmlMode) {
+                    val flattened = webViewHtmlFlattener?.invoke(body) ?: body
+                    withContext(Dispatchers.Main) {
+                        showToast("Rich HTML copied — opening mail in 300ms…")
+                        EmailIntentHelper.copyHtmlAndLaunchMailto(context, toAddr, subj, flattened, bccCsv) {
+                            showToast("No email app found on device", isError = true)
+                        }
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        val ok = EmailIntentHelper.launchMailto(context, toAddr, subj, body, bccCsv)
+                        if (!ok) showToast("No email app found on device", isError = true)
                     }
                 }
-            } else {
-                withContext(Dispatchers.Main) {
-                    val ok = EmailIntentHelper.launchMailto(context, toAddr, subj, body, bccCsv)
-                    if (!ok) showToast("No email app found on device", isError = true)
-                }
+                recordProcessedSend(allSentIndices, allSentAddrs, context)
+            } finally {
+                _state.update { it.copy(isPreparingSend = false) }
             }
-            recordProcessedSend(allSentIndices, allSentAddrs, context)
         }
     }
 
     fun skipLead(rowIndex: Int) {
         viewModelScope.launch {
-            val campId = _state.value.activeCampaign.id
+            val st = _state.value
+            val campId = st.activeCampaign.id
             db.updateRowStates(campId, listOf(rowIndex), RowState.SKIPPED)
-            _state.update { st ->
-                st.copy(
+            val prevRow = st.rowByIndex[rowIndex]
+            val wasPending = prevRow?.state == RowState.PENDING
+            val updatedRow = prevRow?.copy(state = RowState.SKIPPED)
+            val needFullRecompute = st.jumpToRow != null
+            val nextRows = withContext(Dispatchers.Default) {
+                st.allRows.map { if (it.rowIndex == rowIndex) updatedRow ?: it.copy(state = RowState.SKIPPED) else it }
+            }
+            val nextMap = if (updatedRow != null) {
+                st.rowByIndex + (rowIndex to updatedRow)
+            } else st.rowByIndex
+            _state.update { cur ->
+                cur.copy(
                     jumpToRow = null,
-                    allRows = st.allRows.map { if (it.rowIndex == rowIndex) it.copy(state = RowState.SKIPPED) else it }
+                    allRows = nextRows,
+                    rowByIndex = nextMap,
+                    activeQueueIndices = if (needFullRecompute) cur.activeQueueIndices else cur.activeQueueIndices.filterNot { it == rowIndex },
+                    totalPendingCount = if (wasPending) (cur.totalPendingCount - 1).coerceAtLeast(0) else cur.totalPendingCount
                 )
             }
-            recomputeQueue()
+            if (needFullRecompute) recomputeQueue()
         }
     }
 
@@ -1340,11 +1389,12 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         val st = _state.value
         val campId = st.activeCampaign.id
         val sentCount = indices.size.coerceAtLeast(1)
+        val now = System.currentTimeMillis()
 
         db.updateRowStates(campId, indices, RowState.PROCESSED)
-        db.recordAnalyticsEvents(sentCount)
+        db.recordAnalyticsEvents(sentCount, now)
         if (st.dedupeEnabled && addresses.isNotEmpty()) {
-            db.recordSentEmails(addresses)
+            db.recordSentEmails(addresses, now)
         }
 
         val prevTierCount = st.lifetimeTierCount
@@ -1360,28 +1410,58 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         val nextSigIdx = if (st.normalRotateSignatures && st.normalSignatureMode != "random") st.normalSignatureIndex + 1 else st.normalSignatureIndex
         val nextCounter = st.sendCounter + 1
 
-        repo.edit {
-            it[SettingsRepository.SEND_COUNTER] = nextCounter
-            it[SettingsRepository.LIFETIME_TIER_COUNT] = newTierCount
-            it[SettingsRepository.SEND_LIMIT_SENT] = newBatchCount
-            it[SettingsRepository.NORMAL_SIG_INDEX] = nextSigIdx
+        // Store hot send counters in lightweight SharedPreferences instead of rewriting monolithic DataStore
+        repo.saveFastSendCounters(nextCounter, newTierCount, newBatchCount, nextSigIdx)
+
+        val idxSet = indices.toSet()
+        val (nextRows, nextMap, pendingDelta) = withContext(Dispatchers.Default) {
+            var deltaPending = 0
+            val mutableMap = HashMap<Int, LeadRowItem>(st.rowByIndex)
+            for (idx in indices) {
+                val curRow = mutableMap[idx] ?: continue
+                if (curRow.state == RowState.PENDING) deltaPending++
+                mutableMap[idx] = curRow.copy(state = RowState.PROCESSED)
+            }
+            val updatedList = st.allRows.map { row ->
+                if (row.rowIndex in idxSet) mutableMap[row.rowIndex] ?: row.copy(state = RowState.PROCESSED) else row
+            }
+            Triple(updatedList, mutableMap, deltaPending)
         }
 
-        val analytics = db.loadAnalyticsEvents()
-        val (sentE, sentD) = db.loadSentHistory()
+        val normalizedAddrs = if (st.dedupeEnabled) {
+            addresses.map { it.trim().lowercase(Locale.ROOT) }.filter { it.contains("@") && it.length > 3 }
+        } else emptyList()
+        val addedEmails = if (normalizedAddrs.isNotEmpty()) st.sentEmailHistory + normalizedAddrs.associateWith { now } else st.sentEmailHistory
+        val addedDomains = if (normalizedAddrs.isNotEmpty()) {
+            val domMap = HashMap<String, Long>(st.sentDomainHistory)
+            for (em in normalizedAddrs) {
+                val d = LeadDeduplicator.extractDomain(em)
+                if (d.isNotEmpty()) domMap[d] = now
+            }
+            domMap
+        } else st.sentDomainHistory
 
+        val needFullRecompute = st.jumpToRow != null
         _state.update { cur ->
-            val idxSet = indices.toSet()
+            val filteredActive = cur.activeQueueIndices.filterNot { it in idxSet }
+            val nextActive = if (!needFullRecompute && cur.queueViewFilter == QueueViewFilter.ALL && !cur.hideContacted) {
+                filteredActive + indices
+            } else filteredActive
             cur.copy(
                 jumpToRow = null,
                 sendCounter = nextCounter,
                 normalSignatureIndex = nextSigIdx,
                 lifetimeTierCount = newTierCount,
-                analyticsTimestamps = analytics,
-                sentEmailHistory = sentE,
-                sentDomainHistory = sentD,
+                analyticsTimestamps = cur.analyticsTimestamps + List(sentCount) { now },
+                sentEmailHistory = addedEmails,
+                sentDomainHistory = addedDomains,
                 sendLimit = cur.sendLimit.copy(sentInBatch = newBatchCount),
-                allRows = cur.allRows.map { if (it.rowIndex in idxSet) it.copy(state = RowState.PROCESSED) else it },
+                allRows = nextRows,
+                rowByIndex = nextMap,
+                activeQueueIndices = nextActive,
+                processedFilteredIndices = (cur.processedFilteredIndices + indices).distinct(),
+                totalPendingCount = (cur.totalPendingCount - pendingDelta).coerceAtLeast(0),
+                totalProcessedCount = cur.totalProcessedCount + sentCount,
                 confettiTrigger = if (leveledUp) cur.confettiTrigger + 1 else cur.confettiTrigger
             )
         }
@@ -1391,7 +1471,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         } else if (hitLimit) {
             showToast("Batch send limit reached ($newBatchCount / ${st.sendLimit.limitCount})")
         }
-        recomputeQueue()
+        if (needFullRecompute) recomputeQueue()
     }
 
     fun triggerManualConfetti() {
@@ -1442,13 +1522,14 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
 
     fun sendTestDraft(context: Context, toAddresses: String, forceRandomRow: Boolean = false) {
         val st = _state.value
+        if (st.isPreparingSend) return
         val rows = st.allRows
         val sampleRow = if (rows.isEmpty()) {
             LeadRowItem(0, emptyMap())
         } else if (forceRandomRow) {
             rows[Random.nextInt(rows.size)]
         } else {
-            rows.firstOrNull { it.rowIndex == st.testSampleRowId } ?: rows.first()
+            st.rowByIndex[st.testSampleRowId] ?: rows.first()
         }
 
         val (subj, body) = resolveNextSubjectAndBodyForRow(sampleRow, toAddresses)
@@ -1457,24 +1538,29 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         } else emptyList<Int>() to emptyList()
         val bccCsv = bccAddrs.joinToString(",")
 
+        _state.update { it.copy(isPreparingSend = true) }
         viewModelScope.launch {
-            if (st.htmlMode) {
-                val flattened = webViewHtmlFlattener?.invoke(body) ?: body
-                withContext(Dispatchers.Main) {
-                    showToast("Rich HTML copied — opening mail in 300ms…")
-                    EmailIntentHelper.copyHtmlAndLaunchMailto(context, toAddresses, subj, flattened, bccCsv) {
-                        showToast("No email app found", isError = true)
+            try {
+                if (st.htmlMode) {
+                    val flattened = webViewHtmlFlattener?.invoke(body) ?: body
+                    withContext(Dispatchers.Main) {
+                        showToast("Rich HTML copied — opening mail in 300ms…")
+                        EmailIntentHelper.copyHtmlAndLaunchMailto(context, toAddresses, subj, flattened, bccCsv) {
+                            showToast("No email app found", isError = true)
+                        }
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        val ok = EmailIntentHelper.launchMailto(context, toAddresses, subj, body, bccCsv)
+                        if (!ok) showToast("No email app found", isError = true)
                     }
                 }
-            } else {
-                withContext(Dispatchers.Main) {
-                    val ok = EmailIntentHelper.launchMailto(context, toAddresses, subj, body, bccCsv)
-                    if (!ok) showToast("No email app found", isError = true)
+                // Test never advances main queue or counts test recipient, EXCEPT BCC'd leads if Test Auto-BCC is enabled
+                if (bccIndices.isNotEmpty()) {
+                    recordProcessedSend(bccIndices, bccAddrs, context)
                 }
-            }
-            // Test never advances main queue or counts test recipient, EXCEPT BCC'd leads if Test Auto-BCC is enabled
-            if (bccIndices.isNotEmpty()) {
-                recordProcessedSend(bccIndices, bccAddrs, context)
+            } finally {
+                _state.update { it.copy(isPreparingSend = false) }
             }
         }
     }
@@ -1653,6 +1739,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun generateSpintaxForField(target: ComposerFocusField) {
+        if (_state.value.spintaxLoadingField != null) return
         val sourceText = when (target) {
             ComposerFocusField.SUBJECT -> subjectField.value.text
             ComposerFocusField.PLAIN_BODY -> plainBodyField.value.text
@@ -1662,62 +1749,77 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
             showToast("Field is empty", isError = true)
             return
         }
+        _state.update { it.copy(spintaxLoadingField = target) }
         viewModelScope.launch {
-            val st = _state.value
-            val cfg = st.providerConfigs[st.activeProvider] ?: ProviderConfig()
-            val prompt = st.prompts.spintax.replace("[TEXT]", sourceText)
-            showToast("Generating spintax with ${st.activeProvider.label}…")
-            val res = AiClients.generateWithRotation(st.activeProvider, cfg.keys, cfg.selectedModel, prompt)
-            res.onSuccess { comp ->
-                updateProviderConfig(st.activeProvider) { it.copy(keys = comp.updatedKeys) }
-                when (target) {
-                    ComposerFocusField.SUBJECT -> onSubjectChange(TextFieldValue(comp.text))
-                    ComposerFocusField.PLAIN_BODY -> onPlainBodyChange(TextFieldValue(comp.text))
-                    ComposerFocusField.HTML_CODE, ComposerFocusField.VISUAL_HTML -> onHtmlCodeChange(TextFieldValue(comp.text))
+            try {
+                val st = _state.value
+                val cfg = st.providerConfigs[st.activeProvider] ?: ProviderConfig()
+                val prompt = st.prompts.spintax.replace("[TEXT]", sourceText)
+                showToast("Generating spintax with ${st.activeProvider.label}…")
+                val res = AiClients.generateWithRotation(st.activeProvider, cfg.keys, cfg.selectedModel, prompt)
+                res.onSuccess { comp ->
+                    updateProviderConfig(st.activeProvider) { it.copy(keys = comp.updatedKeys) }
+                    when (target) {
+                        ComposerFocusField.SUBJECT -> onSubjectChange(TextFieldValue(comp.text))
+                        ComposerFocusField.PLAIN_BODY -> onPlainBodyChange(TextFieldValue(comp.text))
+                        ComposerFocusField.HTML_CODE, ComposerFocusField.VISUAL_HTML -> onHtmlCodeChange(TextFieldValue(comp.text))
+                    }
+                    showToast("Spintax updated")
+                }.onFailure { err ->
+                    showToast("Spintax failed: ${err.message}", isError = true)
                 }
-                showToast("Spintax updated")
-            }.onFailure { err ->
-                showToast("Spintax failed: ${err.message}", isError = true)
+            } finally {
+                _state.update { it.copy(spintaxLoadingField = null) }
             }
         }
     }
 
     fun runAiSpamCheck() {
         val st = _state.value
-        val row = st.allRows.firstOrNull { it.rowIndex == st.testSampleRowId } ?: st.allRows.firstOrNull()
+        if (st.spamAiLoading) return
+        val row = st.rowByIndex[st.testSampleRowId] ?: st.allRows.firstOrNull()
         val emailH = st.activeCampaign.targetEmailHeader
         val toAddr = row?.data?.get(emailH) ?: "lead@example.com"
         val (subj, body) = if (row != null) resolveNextSubjectAndBodyForRow(row, toAddr) else subjectField.value.text to plainBodyField.value.text
         val plainBody = if (st.htmlMode) TemplateEngine.htmlToPlainText(body) else body
         val prompt = st.prompts.spamCheck.replace("[EMAIL_TEXT]", "Subject: $subj\n\n$plainBody")
 
-        _state.update { it.copy(spamAiLoading = true) }
+        _state.update { it.copy(spamAiLoading = true, spamAiActionLabel = "Running ${st.activeProvider.label} spam check…") }
         viewModelScope.launch {
-            val cfg = st.providerConfigs[st.activeProvider] ?: ProviderConfig()
-            val res = AiClients.generateWithRotation(st.activeProvider, cfg.keys, cfg.selectedModel, prompt)
-            _state.update { it.copy(spamAiLoading = false) }
-            res.onSuccess { comp ->
-                updateProviderConfig(st.activeProvider) { it.copy(keys = comp.updatedKeys) }
-                _state.update { it.copy(spamCheckAiResult = comp.text) }
-            }.onFailure { err ->
-                showToast("AI Spam Check failed: ${err.message}", isError = true)
+            try {
+                val cfg = st.providerConfigs[st.activeProvider] ?: ProviderConfig()
+                val res = AiClients.generateWithRotation(st.activeProvider, cfg.keys, cfg.selectedModel, prompt)
+                res.onSuccess { comp ->
+                    updateProviderConfig(st.activeProvider) { it.copy(keys = comp.updatedKeys) }
+                    _state.update { it.copy(spamCheckAiResult = comp.text) }
+                }.onFailure { err ->
+                    showToast("AI Spam Check failed: ${err.message}", isError = true)
+                }
+            } finally {
+                _state.update { it.copy(spamAiLoading = false, spamAiActionLabel = "") }
             }
         }
     }
 
     fun suggestSpamReplacement(term: String) {
         val st = _state.value
+        if (term in st.loadingSpamTerms) return
         val body = if (st.htmlMode) htmlCodeField.value.text else plainBodyField.value.text
         val prompt = "Suggest one natural, low-spam replacement word or short phrase for \"$term\" in this cold email context. Reply ONLY with the replacement phrase, nothing else.\n\nSubject: ${subjectField.value.text}\nBody:\n$body"
+        _state.update { it.copy(loadingSpamTerms = it.loadingSpamTerms + term) }
         viewModelScope.launch {
-            val cfg = st.providerConfigs[st.activeProvider] ?: ProviderConfig()
-            val res = AiClients.generateWithRotation(st.activeProvider, cfg.keys, cfg.selectedModel, prompt)
-            res.onSuccess { comp ->
-                updateProviderConfig(st.activeProvider) { it.copy(keys = comp.updatedKeys) }
-                val clean = comp.text.trim().removeSurrounding("\"")
-                _state.update { it.copy(termSuggestions = it.termSuggestions + (term to clean)) }
-            }.onFailure { err ->
-                showToast("AI suggestion failed: ${err.message}", isError = true)
+            try {
+                val cfg = st.providerConfigs[st.activeProvider] ?: ProviderConfig()
+                val res = AiClients.generateWithRotation(st.activeProvider, cfg.keys, cfg.selectedModel, prompt)
+                res.onSuccess { comp ->
+                    updateProviderConfig(st.activeProvider) { it.copy(keys = comp.updatedKeys) }
+                    val clean = comp.text.trim().removeSurrounding("\"")
+                    _state.update { it.copy(termSuggestions = it.termSuggestions + (term to clean)) }
+                }.onFailure { err ->
+                    showToast("AI suggestion failed: ${err.message}", isError = true)
+                }
+            } finally {
+                _state.update { it.copy(loadingSpamTerms = it.loadingSpamTerms - term) }
             }
         }
     }
@@ -1748,32 +1850,35 @@ Respond ONLY with:
 Subject: $curSubj
 Body:
 $curBody"""
-        _state.update { it.copy(spamAiLoading = true) }
+        _state.update { it.copy(spamAiLoading = true, spamAiActionLabel = "Drafting cleaner rewrite with ${st.activeProvider.label}…") }
         viewModelScope.launch {
-            val cfg = st.providerConfigs[st.activeProvider] ?: ProviderConfig()
-            val res = AiClients.generateWithRotation(st.activeProvider, cfg.keys, cfg.selectedModel, prompt)
-            _state.update { it.copy(spamAiLoading = false) }
-            res.onSuccess { comp ->
-                updateProviderConfig(st.activeProvider) { it.copy(keys = comp.updatedKeys) }
-                val parsed = AiClients.parseSubjectAndBody(comp.text)
-                if (!TemplateEngine.validatePreservedMarkers(curSubj, parsed.subject) ||
-                    !TemplateEngine.validatePreservedMarkers(curBody, parsed.body)
-                ) {
-                    showToast("AI rewrite dropped a {token}; please regenerate.", isError = true)
-                } else {
-                    _state.update {
-                        it.copy(
-                            spamRewriteSuggestion = AiSpamSuggestion(
-                                subject = parsed.subject,
-                                body = parsed.body,
-                                previousSubject = curSubj,
-                                previousBody = curBody
+            try {
+                val cfg = st.providerConfigs[st.activeProvider] ?: ProviderConfig()
+                val res = AiClients.generateWithRotation(st.activeProvider, cfg.keys, cfg.selectedModel, prompt)
+                res.onSuccess { comp ->
+                    updateProviderConfig(st.activeProvider) { it.copy(keys = comp.updatedKeys) }
+                    val parsed = AiClients.parseSubjectAndBody(comp.text)
+                    if (!TemplateEngine.validatePreservedMarkers(curSubj, parsed.subject) ||
+                        !TemplateEngine.validatePreservedMarkers(curBody, parsed.body)
+                    ) {
+                        showToast("AI rewrite dropped a {token}; please regenerate.", isError = true)
+                    } else {
+                        _state.update {
+                            it.copy(
+                                spamRewriteSuggestion = AiSpamSuggestion(
+                                    subject = parsed.subject,
+                                    body = parsed.body,
+                                    previousSubject = curSubj,
+                                    previousBody = curBody
+                                )
                             )
-                        )
+                        }
                     }
+                }.onFailure { err ->
+                    showToast("Rewrite failed: ${err.message}", isError = true)
                 }
-            }.onFailure { err ->
-                showToast("Rewrite failed: ${err.message}", isError = true)
+            } finally {
+                _state.update { it.copy(spamAiLoading = false, spamAiActionLabel = "") }
             }
         }
     }
@@ -1917,7 +2022,8 @@ $curBody"""
                 db.updateRowStates(st.activeCampaign.id, toSkip, RowState.SKIPPED)
                 val skipSet = toSkip.toSet()
                 _state.update { cur ->
-                    cur.copy(allRows = cur.allRows.map { if (it.rowIndex in skipSet) it.copy(state = RowState.SKIPPED) else it })
+                    val updated = cur.allRows.map { if (it.rowIndex in skipSet) it.copy(state = RowState.SKIPPED) else it }
+                    cur.copy(allRows = updated, rowByIndex = updated.associateBy { it.rowIndex })
                 }
                 recomputeQueue()
                 showToast("Skipped ${toSkip.size} contacted leads")
@@ -1971,12 +2077,14 @@ $curBody"""
                     val dbMap = chunk.mapValues { it.value.dbValue }
                     db.updateRowValidityBatch(st.activeCampaign.id, dbMap)
                     _state.update { cur ->
+                        val updated = cur.allRows.map { r ->
+                            val stVal = dbMap[r.rowIndex]
+                            if (stVal != null) r.copy(validityStatus = stVal) else r
+                        }
                         cur.copy(
                             validityProgress = "$done / $total",
-                            allRows = cur.allRows.map { r ->
-                                val stVal = dbMap[r.rowIndex]
-                                if (stVal != null) r.copy(validityStatus = stVal) else r
-                            }
+                            allRows = updated,
+                            rowByIndex = updated.associateBy { it.rowIndex }
                         )
                     }
                 },
@@ -2125,6 +2233,7 @@ $curBody"""
                         campaigns = listOf(def),
                         activeCampaign = def,
                         allRows = emptyList(),
+                        rowByIndex = emptyMap(),
                         activeQueueIndices = emptyList(),
                         processedFilteredIndices = emptyList(),
                         sendCounter = 0,
@@ -2188,6 +2297,10 @@ $curBody"""
                 } ?: throw Exception("Could not open backup")
 
                 startBusy("Restoring templates & settings…", 0.45f)
+                repo.putFastString(SettingsRepository.FAST_SUBJECT_DRAFT, payload.subject)
+                repo.putFastString(SettingsRepository.FAST_BODY_DRAFT, payload.body)
+                repo.putFastString(SettingsRepository.FAST_HTML_DRAFT, payload.html)
+                repo.saveFastSendCounters(payload.sendCounter, payload.lifetimeTierCount, 0, 0)
                 repo.edit {
                     if (payload.templates.isNotEmpty()) {
                         it[SettingsRepository.TEMPLATES_JSON] = repo.serializeTemplates(payload.templates)

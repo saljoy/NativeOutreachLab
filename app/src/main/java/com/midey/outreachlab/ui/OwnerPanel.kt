@@ -34,6 +34,7 @@ import com.midey.outreachlab.ui.components.CompactButton
 import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.FilterPillButton
 import com.midey.outreachlab.ui.components.GlowCard
+import com.midey.outreachlab.ui.components.GlowProgressBar
 import com.midey.outreachlab.ui.components.MonoBadge
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.ui.theme.parseHexColorOrNull
@@ -54,6 +55,7 @@ fun OwnerModeModal(
     var showUnmatched by remember { mutableStateOf(false) }
     var lookupQuery by remember { mutableStateOf("") }
     var confirmClear by remember { mutableStateOf(false) }
+    var isImportingOwner by remember { mutableStateOf(false) }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
@@ -99,12 +101,23 @@ fun OwnerModeModal(
                 ) {
                     Text("Import custom emails (CSV, JSON, or LEAD / Email: / Subject: / Body: / PARAGRAPH):", fontSize = 11.sp, color = p.textMuted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CompactOutlinedButton("Upload .csv/.json/.txt", onClick = { filePicker.launch("*/*") })
-                        CompactButton("Import", containerColor = p.amber, onClick = {
-                            vm.importOwnerEmails(pasteInput) { stored, replaced, skipped, err ->
-                                importReport = err ?: "Stored $stored, replaced $replaced, skipped ${skipped.size}${if (skipped.isNotEmpty()) " (${skipped.take(3).joinToString { "${it.email}: ${it.reason}" }})" else ""}"
+                        CompactOutlinedButton("Upload .csv/.json/.txt", enabled = !isImportingOwner, onClick = { filePicker.launch("*/*") })
+                        CompactButton(
+                            text = if (isImportingOwner) "Importing…" else "Import",
+                            enabled = !isImportingOwner,
+                            containerColor = p.amber,
+                            onClick = {
+                                isImportingOwner = true
+                                vm.importOwnerEmails(pasteInput) { stored, replaced, skipped, err ->
+                                    isImportingOwner = false
+                                    importReport = err ?: "Stored $stored, replaced $replaced, skipped ${skipped.size}${if (skipped.isNotEmpty()) " (${skipped.take(3).joinToString { "${it.email}: ${it.reason}" }})" else ""}"
+                                }
                             }
-                        })
+                        )
+                    }
+                    if (isImportingOwner) {
+                        Text("Parsing & saving owner emails…", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = p.amber)
+                        GlowProgressBar(color = p.amber, trackColor = p.surface2)
                     }
                     OutlinedTextField(
                         value = pasteInput,
@@ -217,7 +230,7 @@ fun OwnerModeModal(
                     if (lookupQuery.isNotBlank()) {
                         val found = if (lookupQuery.startsWith("#")) {
                             val rowIdx = lookupQuery.removePrefix("#").toIntOrNull()
-                            val rowEmail = state.allRows.firstOrNull { it.rowIndex == rowIdx }?.data?.get(emailH)?.lowercase()
+                            val rowEmail = rowIdx?.let { state.rowByIndex[it] }?.data?.get(emailH)?.lowercase()
                             rowEmail?.let { state.ownerEmails[it] }
                         } else {
                             state.ownerEmails[lookupQuery.trim().lowercase()]

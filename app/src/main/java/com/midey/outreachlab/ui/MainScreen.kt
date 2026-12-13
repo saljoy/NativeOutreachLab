@@ -380,6 +380,7 @@ fun MainScreen(
                 savedOffsetY = state.dragOffsetY,
                 resetSignal = state.dragResetSignal,
                 sendEnabled = (nextIdx != null || ownerModeActive) && (!limitBlocked || ownerModeActive),
+                isSending = state.isPreparingSend,
                 sendColor = floatSendColor,
                 onPositionChange = { x, y -> vm.saveDragPosition(x, y) },
                 onSkip = {
