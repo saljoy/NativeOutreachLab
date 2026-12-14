@@ -6,10 +6,8 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,12 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
@@ -34,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -47,7 +41,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.midey.outreachlab.data.*
 import com.midey.outreachlab.ui.components.ActionButton
-import com.midey.outreachlab.ui.components.CollapsibleSubSection
 import com.midey.outreachlab.ui.components.CompactButton
 import com.midey.outreachlab.ui.components.CompactOutlinedButton
 import com.midey.outreachlab.ui.components.FilterPillButton
@@ -60,329 +53,217 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsDrawerSheet(
+fun SettingsScreen(
     vm: OutreachViewModel,
     state: WorkspaceUiState,
     initialExpandedSection: Int? = null,
-    embedded: Boolean = false,
     modifier: Modifier = Modifier,
-    onCloseDrawer: () -> Unit,
     onOpenVictoryCard: () -> Unit,
     onOpenDisclaimer: () -> Unit = {},
     onPickLeadFile: () -> Unit,
     onBackupExport: () -> Unit,
     onBackupRestore: () -> Unit,
+    onClearInitialSection: () -> Unit = {},
     onDetailStateChanged: (Boolean) -> Unit = {}
 ) {
-    val p = LocalGlowPalette.current
-    var expandedIdx by remember(initialExpandedSection) { mutableStateOf(initialExpandedSection) }
-    var workspaceGroupExpanded by remember(initialExpandedSection) {
-        mutableStateOf(initialExpandedSection == null || initialExpandedSection in 1..6)
-    }
-    var appSettingsGroupExpanded by remember(initialExpandedSection) {
-        mutableStateOf(initialExpandedSection == null || initialExpandedSection >= 7)
-    }
-    fun toggle(i: Int) { expandedIdx = if (expandedIdx == i) null else i }
-    fun selectSettingsItem(i: Int) {
-        expandedIdx = i
-        workspaceGroupExpanded = i in 1..6
-        appSettingsGroupExpanded = i >= 7
+    var expandedIdx by rememberSaveable(initialExpandedSection) { mutableStateOf(initialExpandedSection) }
+
+    LaunchedEffect(initialExpandedSection) {
+        if (initialExpandedSection != null) {
+            expandedIdx = initialExpandedSection
+        }
     }
 
     LaunchedEffect(expandedIdx) {
         onDetailStateChanged(expandedIdx != null)
     }
 
-    BackHandler(enabled = embedded && expandedIdx != null) {
+    val navigateBack: () -> Unit = {
         expandedIdx = null
+        onClearInitialSection()
     }
 
-    val drawerContent: @Composable () -> Unit = {
-        if (embedded && expandedIdx == null) {
+    BackHandler(enabled = expandedIdx != null) {
+        navigateBack()
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        val activeIdx = expandedIdx
+        if (activeIdx == null) {
             SettingsMenuPage(
                 vm = vm,
                 state = state,
-                onSelect = ::selectSettingsItem
+                onSelect = { idx -> expandedIdx = idx }
             )
         } else {
-            Column(
-            modifier = if (embedded) {
-                modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)
-            } else {
-                modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            }
-        ) {
-            if (embedded && expandedIdx != null) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = settingsDetailTitle(expandedIdx ?: 0),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = { expandedIdx = null }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = p.surface1)
-                )
-            } else if (!embedded) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onCloseDrawer, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close drawer", tint = p.textMuted)
-                    }
-                }
-            }
-            Divider(color = p.borderSubtle, modifier = Modifier.padding(vertical = 8.dp))
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DrawerMajorGroupHeader(
-                    title = "OUTREACH WORKSPACE",
-                    badge = "6 tools",
-                    expanded = workspaceGroupExpanded,
-                    onToggle = { workspaceGroupExpanded = !workspaceGroupExpanded }
-                )
-
-                AnimatedVisibility(visible = workspaceGroupExpanded) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // 1. Campaign, Send Mode & Batch Limit
-                        if (!embedded || expandedIdx == 1) SettingsDetailSection(
-                            title = "1. Campaign & Send Mode",
-                            expanded = expandedIdx == 1,
-                            onToggle = { toggle(1) },
-                            badge = state.activeCampaign.name
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (state.isBusyOperation) {
-                                    Text(
-                                        text = state.busyOperationLabel.ifBlank { "Working…" },
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 11.sp,
-                                        color = p.sky
-                                    )
-                                    GlowProgressBar(progress = state.busyOperationFraction)
-                                }
-                                CampaignSwitcherBar(vm = vm, state = state)
-                                UseHtmlTemplateToggle(htmlMode = state.htmlMode, onToggle = { vm.setHtmlMode(it) })
-                                Divider(color = p.borderSubtle)
-                                Text(
-                                    text = "Send Limit (${state.sendLimit.sentInBatch} / ${state.sendLimit.limitCount})",
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = p.amber
-                                )
-                                SendLimitContent(vm = vm, state = state)
-                            }
-                        }
-
-                        // 2. Queue & Filters
-                        if (!embedded || expandedIdx == 2) SettingsDetailSection(
-                            title = "2. Queue & Filters",
-                            expanded = expandedIdx == 2,
-                            onToggle = { toggle(2) },
-                            badge = "${state.totalPendingCount} pending · ${state.totalProcessedCount} done"
-                        ) {
-                            QueueAndFiltersContent(vm = vm, state = state)
-                        }
-
-                        // 3. Test Sandbox
-                        if (!embedded || expandedIdx == 3) SettingsDetailSection(
-                            title = "3. Test Sandbox",
-                            expanded = expandedIdx == 3,
-                            onToggle = { toggle(3) },
-                            badge = "Does not advance queue"
-                        ) {
-                            TestSandboxContent(vm = vm, state = state)
-                        }
-
-                        // 4. Active Template & Rotation
-                        val activeTplName = state.templates.firstOrNull { it.id == state.activeTemplateId }?.name
-                        if (!embedded || expandedIdx == 4) SettingsDetailSection(
-                            title = "4. Active Template & Rotation",
-                            expanded = expandedIdx == 4,
-                            onToggle = { toggle(4) },
-                            badge = activeTplName
-                        ) {
-                            ActiveTemplateRotationBlock(vm = vm, state = state)
-                        }
-                        if (embedded && expandedIdx == 4) {
-                            SettingsDetailSection(
-                                title = "Templates library",
-                                expanded = true,
-                                onToggle = {},
-                                badge = "${state.templates.size} saved"
-                            ) {
-                                DrawerTemplatesSection(vm, state)
-                            }
-                        }
-
-                        // 5. Look up by email
-                        if (!embedded || expandedIdx == 5) SettingsDetailSection("5. Look up by email", expandedIdx == 5, { toggle(5) }) {
-                            LeadLookupContent(state = state, onToast = { vm.showToast(it) })
-                        }
-
-                        // 6. Spam & Link Health
-                        if (!embedded || expandedIdx == 6) SettingsDetailSection("6. Spam & Link Health", expandedIdx == 6, { toggle(6) }) {
-                            val subTxt = vm.subjectField.collectAsState().value.text
-                            val bodyTxt = if (state.htmlMode) {
-                                vm.htmlCodeField.collectAsState().value.text
-                            } else {
-                                vm.plainBodyField.collectAsState().value.text
-                            }
-                            SpamLinkHealthContent(vm = vm, state = state, subject = subTxt, body = bodyTxt)
-                        }
-                    }
-
-                }
-
-                Divider(color = p.borderSubtle, modifier = Modifier.padding(vertical = 4.dp))
-                DrawerMajorGroupHeader(
-                    title = "APP & SETTINGS",
-                    badge = "15 modules",
-                    expanded = appSettingsGroupExpanded,
-                    onToggle = { appSettingsGroupExpanded = !appSettingsGroupExpanded }
-                )
-
-                AnimatedVisibility(visible = appSettingsGroupExpanded) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // 7. Notifications
-                        if (!embedded || expandedIdx == 7) SettingsDetailSection("7. Notifications", expandedIdx == 7, { toggle(7) }) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Show or mute all success, error & info popups",
-                                    fontSize = 12.sp,
-                                    color = p.textPrimary,
-                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
-                                )
-                                Switch(checked = state.notificationsEnabled, onCheckedChange = { vm.setNotificationsEnabled(it) })
-                            }
-                        }
-
-                        // 8. Your Profile & Lock
-                        if (!embedded || expandedIdx == 8) SettingsDetailSection("8. Your Profile & Lock", expandedIdx == 8, { toggle(8) }) {
-                            DrawerProfileSection(vm, state, onOpenVictoryCard, onOpenDisclaimer, onCloseDrawer)
-                        }
-
-                        // 9. Templates
-                        if (!embedded || expandedIdx == 9) SettingsDetailSection("9. Templates (${state.templates.size})", expandedIdx == 9, { toggle(9) }) {
-                            DrawerTemplatesSection(vm, state)
-                        }
-
-                        // 10. Lead List / CSV
-                        if (!embedded || expandedIdx == 10) SettingsDetailSection("10. Lead List / CSV", expandedIdx == 10, { toggle(10) }) {
-                            DrawerLeadIngestSection(vm, state, onPickLeadFile)
-                        }
-
-                        // 11. AI Provider & Keys
-                        if (!embedded || expandedIdx == 11) SettingsDetailSection("11. AI Provider & Keys", expandedIdx == 11, { toggle(11) }, badge = state.activeProvider.label) {
-                            DrawerAiProviderSection(vm, state)
-                        }
-
-                        // 12. Prompt Settings
-                        if (!embedded || expandedIdx == 12) SettingsDetailSection("12. Prompt Settings", expandedIdx == 12, { toggle(12) }) {
-                            DrawerPromptSettingsSection(vm, state)
-                        }
-
-                        // 13. Appearance
-                        if (!embedded || expandedIdx == 13) SettingsDetailSection("13. Appearance", expandedIdx == 13, { toggle(13) }) {
-                            DrawerAppearanceSection(vm, state)
-                        }
-
-                        // 14. Homepage Layout
-                        if (!embedded || expandedIdx == 14) SettingsDetailSection("14. Homepage Layout", expandedIdx == 14, { toggle(14) }) {
-                            DrawerLayoutSection(vm, state)
-                        }
-
-                        // 15. Backup & Migrate
-                        if (!embedded || expandedIdx == 15) SettingsDetailSection("15. Backup & Migrate", expandedIdx == 15, { toggle(15) }) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (state.isBusyOperation) {
-                                    Text(
-                                        text = state.busyOperationLabel.ifBlank { "Processing backup…" },
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 11.sp,
-                                        color = p.sky
-                                    )
-                                    GlowProgressBar(progress = state.busyOperationFraction)
-                                }
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    CompactOutlinedButton("Export .json", enabled = !state.isBusyOperation, onClick = onBackupExport)
-                                    CompactOutlinedButton("Restore .json", enabled = !state.isBusyOperation, onClick = onBackupRestore)
-                                }
-                            }
-                        }
-
-                        // 16. Merge CSV Files
-                        if (!embedded || expandedIdx in 16..18) SettingsDetailSection("16. Merge CSV Files", expandedIdx == 16, { toggle(16) }) {
-                            DrawerMergeCsvSection(vm)
-                        }
-
-                        // 17. Split CSV/Excel
-                        if (!embedded || expandedIdx in 16..18) SettingsDetailSection("17. Split CSV / Excel", expandedIdx == 17, { toggle(17) }) {
-                            DrawerSplitCsvSection(vm, state)
-                        }
-
-                        // 18. Dedupe & Validation
-                        if (!embedded || expandedIdx in 16..18) SettingsDetailSection("18. Dedupe & Validation", expandedIdx == 18, { toggle(18) }) {
-                            DrawerDedupeValidationSection(vm, state)
-                        }
-
-                        // 19. Upcoming Leads Preview
-                        if (!embedded || expandedIdx == 19) SettingsDetailSection("19. Upcoming Leads Preview", expandedIdx == 19, { toggle(19) }) {
-                            DrawerUpcomingSection(vm, state)
-                        }
-
-                        // 20. Request Feature / Report Bug
-                        if (!embedded || expandedIdx == 20) SettingsDetailSection("20. Request Feature / Report Bug", expandedIdx == 20, { toggle(20) }) {
-                            DrawerFeedbackSection(vm)
-                        }
-
-                        // 21. Floating Paste & Auto-Clicker
-                        if (!embedded || expandedIdx == 21) SettingsDetailSection("21. Floating Paste & Auto-Clicker", expandedIdx == 21, { toggle(21) }) {
-                            DrawerFloatingPasteSection(vm)
-                        }
-                    }
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-            }
+            SettingsDetailScreen(
+                expandedIdx = activeIdx,
+                onBack = navigateBack,
+                vm = vm,
+                state = state,
+                onOpenVictoryCard = onOpenVictoryCard,
+                onOpenDisclaimer = onOpenDisclaimer,
+                onPickLeadFile = onPickLeadFile,
+                onBackupExport = onBackupExport,
+                onBackupRestore = onBackupRestore
+            )
         }
     }
+}
 
-    if (embedded) {
-        drawerContent()
-    } else {
-        ModalDrawerSheet(
-            drawerContainerColor = p.surface1,
-            windowInsets = WindowInsets(0, 0, 0, 0),
-            modifier = modifier.widthIn(min = 240.dp, max = 336.dp)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsDetailScreen(
+    expandedIdx: Int,
+    onBack: () -> Unit,
+    vm: OutreachViewModel,
+    state: WorkspaceUiState,
+    onOpenVictoryCard: () -> Unit,
+    onOpenDisclaimer: () -> Unit,
+    onPickLeadFile: () -> Unit,
+    onBackupExport: () -> Unit,
+    onBackupRestore: () -> Unit
+) {
+    val p = LocalGlowPalette.current
+    Scaffold(
+        containerColor = p.bgApp,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = settingsDetailTitle(expandedIdx),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = p.surface1,
+                    titleContentColor = p.textPrimary,
+                    navigationIconContentColor = p.textPrimary
+                )
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            drawerContent()
+            when (expandedIdx) {
+                1 -> {
+                    if (state.isBusyOperation) {
+                        Text(
+                            text = state.busyOperationLabel.ifBlank { "Working…" },
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            color = p.sky
+                        )
+                        GlowProgressBar(progress = state.busyOperationFraction)
+                    }
+                    CampaignSwitcherBar(vm = vm, state = state)
+                    UseHtmlTemplateToggle(htmlMode = state.htmlMode, onToggle = { vm.setHtmlMode(it) })
+                    Divider(color = p.borderSubtle)
+                    Text(
+                        text = "Send Limit (${state.sendLimit.sentInBatch} / ${state.sendLimit.limitCount})",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = p.amber
+                    )
+                    SendLimitContent(vm = vm, state = state)
+                }
+                2 -> QueueAndFiltersContent(vm = vm, state = state)
+                3 -> TestSandboxContent(vm = vm, state = state)
+                4 -> {
+                    ActiveTemplateRotationBlock(vm = vm, state = state)
+                    Divider(color = p.borderSubtle)
+                    DrawerTemplatesSection(vm, state)
+                }
+                5 -> LeadLookupContent(state = state, onToast = { vm.showToast(it) })
+                6 -> {
+                    val subTxt = vm.subjectField.collectAsState().value.text
+                    val bodyTxt = if (state.htmlMode) {
+                        vm.htmlCodeField.collectAsState().value.text
+                    } else {
+                        vm.plainBodyField.collectAsState().value.text
+                    }
+                    SpamLinkHealthContent(vm = vm, state = state, subject = subTxt, body = bodyTxt)
+                }
+                7 -> Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Show or mute all success, error & info popups",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = p.textPrimary,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    Switch(checked = state.notificationsEnabled, onCheckedChange = { vm.setNotificationsEnabled(it) })
+                }
+                8 -> DrawerProfileSection(vm, state, onOpenVictoryCard, onOpenDisclaimer, onBack)
+                9 -> DrawerTemplatesSection(vm, state)
+                10 -> DrawerLeadIngestSection(vm, state, onPickLeadFile)
+                11 -> DrawerAiProviderSection(vm, state)
+                12 -> DrawerPromptSettingsSection(vm, state)
+                13 -> DrawerAppearanceSection(vm, state)
+                14 -> DrawerLayoutSection(vm, state)
+                15 -> {
+                    if (state.isBusyOperation) {
+                        Text(
+                            text = state.busyOperationLabel.ifBlank { "Processing backup…" },
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            color = p.sky
+                        )
+                        GlowProgressBar(progress = state.busyOperationFraction)
+                    }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CompactOutlinedButton("Export .json", enabled = !state.isBusyOperation, onClick = onBackupExport)
+                        CompactOutlinedButton("Restore .json", enabled = !state.isBusyOperation, onClick = onBackupRestore)
+                    }
+                }
+                16, 17, 18 -> {
+                    Text(
+                        text = "Merge CSV files",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = p.textPrimary
+                    )
+                    DrawerMergeCsvSection(vm)
+                    Divider(color = p.borderSubtle)
+                    Text(
+                        text = "Split CSV or Excel",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = p.textPrimary
+                    )
+                    DrawerSplitCsvSection(vm, state)
+                    Divider(color = p.borderSubtle)
+                    Text(
+                        text = "Dedupe and validation",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = p.textPrimary
+                    )
+                    DrawerDedupeValidationSection(vm, state)
+                }
+                19 -> DrawerUpcomingSection(vm, state)
+                20 -> DrawerFeedbackSection(vm)
+                21 -> DrawerFloatingPasteSection(vm)
+            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -427,7 +308,7 @@ private fun SettingsMenuPage(
         SettingsMenuItem(8, "Profile & lock", state.userName.ifBlank { "Set your name" }, Icons.Default.Person),
         SettingsMenuItem(11, "AI provider & keys", state.activeProvider.label, Icons.Default.Settings),
         SettingsMenuItem(12, "Prompt settings", "AI prompts", Icons.Default.Info),
-        SettingsMenuItem(13, "Appearance", "Dark theme", Icons.Default.Settings),
+        SettingsMenuItem(13, "Appearance", state.appearance.themeMode.label, Icons.Default.Settings),
         SettingsMenuItem(14, "Homepage layout", "Card visibility", Icons.Default.Settings),
         SettingsMenuItem(19, "Upcoming leads preview", "Next queue items", Icons.Default.Info),
         SettingsMenuItem(20, "Feedback", "Request or report", Icons.Default.Info),
@@ -525,46 +406,6 @@ private fun settingsDetailTitle(index: Int): String = when (index) {
     else -> "Settings"
 }
 
-@Composable
-private fun SettingsDetailSection(
-    title: String,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    badge: String? = null,
-    accent: Color? = null,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val p = LocalGlowPalette.current
-    Surface(
-        color = p.surface1,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = p.textPrimary,
-                    modifier = Modifier.weight(1f)
-                )
-                if (!badge.isNullOrBlank()) {
-                    MonoBadge(text = badge, color = accent ?: p.sky)
-                }
-            }
-            content()
-        }
-    }
-}
-
 private data class SettingsMenuItem(
     val index: Int,
     val title: String,
@@ -599,10 +440,10 @@ private fun SettingsMenuGroup(
                 items.forEachIndexed { index, item ->
                     SettingsMenuRow(item = item, onClick = { onSelect(item.index) })
                     if (index < items.lastIndex) {
-                        Divider(
-                            color = p.borderSubtle,
-                            modifier = Modifier.padding(horizontal = 14.dp)
-                        )
+                    Divider(
+                        color = p.borderSubtle,
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
                     }
                 }
             }
@@ -620,7 +461,13 @@ private fun SettingsMenuRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(
+                onClick = if (hasToggle && item.index == 7) {
+                    { item.onToggle?.invoke(!(item.toggleChecked ?: false)); Unit }
+                } else {
+                    onClick
+                }
+            )
             .heightIn(min = 72.dp)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -665,48 +512,6 @@ private fun SettingsMenuRow(
                 modifier = Modifier.padding(start = 8.dp)
             )
         }
-    }
-}
-
-@Composable
-private fun DrawerMajorGroupHeader(
-    title: String,
-    badge: String,
-    expanded: Boolean,
-    onToggle: () -> Unit
-) {
-    val p = LocalGlowPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(p.surface2)
-            .border(1.dp, if (expanded) p.sky.copy(alpha = 0.45f) else p.borderSubtle, RoundedCornerShape(10.dp))
-            .clickable(onClick = onToggle)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.weight(1f)
-        ) {
-            Text(
-                text = title,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = p.sky
-            )
-            MonoBadge(badge, p.sky)
-        }
-        Icon(
-            imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-            contentDescription = if (expanded) "Collapse $title" else "Expand $title",
-            tint = p.sky,
-            modifier = Modifier.size(18.dp)
-        )
     }
 }
 

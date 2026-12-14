@@ -648,13 +648,11 @@ fun MainScreen(
                 ) { destination ->
                     saveableStateHolder.SaveableStateProvider(destination.name) {
                 when (destination) {
-                    MainDestination.SETTINGS -> SettingsDrawerSheet(
+                    MainDestination.SETTINGS -> SettingsScreen(
                         vm = vm,
                         state = state,
                         initialExpandedSection = settingsSectionToOpen,
-                        embedded = true,
                         modifier = Modifier.weight(1f),
-                        onCloseDrawer = {},
                         onOpenVictoryCard = { showVictoryModal = true },
                         onOpenDisclaimer = { showDisclaimerSheet = true },
                         onPickLeadFile = {
@@ -663,6 +661,7 @@ fun MainScreen(
                         },
                         onBackupExport = { exportBackupLauncher.launch("midey_outreach_backup.json") },
                         onBackupRestore = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) },
+                        onClearInitialSection = { settingsSectionToOpen = null },
                         onDetailStateChanged = { settingsDetailOpen = it }
                     )
                     else -> {
