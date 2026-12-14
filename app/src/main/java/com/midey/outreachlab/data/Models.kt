@@ -17,7 +17,8 @@ enum class RowState(val dbValue: String) {
 enum class QueueViewFilter {
     ALL,
     ACTIVE_ONLY,
-    PROCESSED
+    PROCESSED,
+    FAILED
 }
 
 enum class QueueOrderMode(val label: String) {

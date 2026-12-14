@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -223,10 +224,12 @@ fun HtmlCodeRichToolsBar(
         accent = p.sky
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 ToolChip("B") { onCodeChange(wrapSelectionInCode(codeValue, "<strong>", "</strong>", "bold")) }
                 ToolChip("I") { onCodeChange(wrapSelectionInCode(codeValue, "<em>", "</em>", "italic")) }
@@ -313,9 +316,9 @@ fun VisualHtmlEditorPanel(
 ) {
     val p = LocalGlowPalette.current
     val context = LocalContext.current
-    var toolsExpanded by remember { mutableStateOf(true) }
-    var zoomPercent by remember { mutableIntStateOf(100) }
-    var mobileWidth by remember { mutableIntStateOf(0) }
+    var toolsExpanded by rememberSaveable { mutableStateOf(true) }
+    var zoomPercent by rememberSaveable { mutableIntStateOf(100) }
+    var mobileWidth by rememberSaveable { mutableIntStateOf(0) }
     var diagnosticOutput by remember { mutableStateOf<String?>(null) }
     var hasUnsyncedEdits by remember { mutableStateOf(false) }
 
@@ -324,7 +327,8 @@ fun VisualHtmlEditorPanel(
     var showTableDialog by remember { mutableStateOf(false) }
     var showBlockDialog by remember { mutableStateOf(false) }
     var showLinkDialog by remember { mutableStateOf(false) }
-    var showMoreSheet by remember { mutableStateOf(false) }
+    var showMoreSheet by rememberSaveable { mutableStateOf(false) }
+    var fontMenuOpen by remember { mutableStateOf(false) }
 
     var customColorHex by remember { mutableStateOf("#0EA5E9") }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -332,6 +336,21 @@ fun VisualHtmlEditorPanel(
     var visualRenderKey by remember { mutableIntStateOf(0) }
     var showExpandedEditor by remember { mutableStateOf(false) }
     var expandedSeedHtml by remember { mutableStateOf(htmlValue) }
+    val fonts = listOf(
+        "System UI" to "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif",
+        "Arial" to "Arial,sans-serif",
+        "Helvetica" to "Helvetica,sans-serif",
+        "Helvetica Neue" to "Helvetica Neue,sans-serif",
+        "Tahoma" to "Tahoma,sans-serif",
+        "Trebuchet" to "Trebuchet MS,sans-serif",
+        "Verdana" to "Verdana,sans-serif",
+        "Lucida Sans" to "Lucida Sans Unicode,sans-serif",
+        "Georgia" to "Georgia,serif",
+        "Times New Roman" to "Times New Roman,serif",
+        "Palatino" to "Palatino Linotype,serif",
+        "Courier New" to "Courier New,monospace",
+        "Lucida Console" to "Lucida Console,monospace"
+    )
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
@@ -458,23 +477,6 @@ fun VisualHtmlEditorPanel(
                 accent = p.sky
             ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                var fontMenuOpen by remember { mutableStateOf(false) }
-                val fonts = listOf(
-                    "System UI" to "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif",
-                    "Arial" to "Arial,sans-serif",
-                    "Helvetica" to "Helvetica,sans-serif",
-                    "Helvetica Neue" to "Helvetica Neue,sans-serif",
-                    "Tahoma" to "Tahoma,sans-serif",
-                    "Trebuchet" to "Trebuchet MS,sans-serif",
-                    "Verdana" to "Verdana,sans-serif",
-                    "Lucida Sans" to "Lucida Sans Unicode,sans-serif",
-                    "Georgia" to "Georgia,serif",
-                    "Times New Roman" to "Times New Roman,serif",
-                    "Palatino" to "Palatino Linotype,serif",
-                    "Courier New" to "Courier New,monospace",
-                    "Lucida Console" to "Lucida Console,monospace"
-                )
-
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -482,39 +484,13 @@ fun VisualHtmlEditorPanel(
                 ) {
                     ToolChip("Undo") { execCmd("undo") }
                     ToolChip("Redo") { execCmd("redo") }
-                    ToolChip("P") { execCmd("formatBlock", "p") }
-                    ToolChip("H1") { execCmd("formatBlock", "h1") }
-                    ToolChip("H2") { execCmd("formatBlock", "h2") }
-                    ToolChip("H3") { execCmd("formatBlock", "h3") }
-                    ToolChip("Quote") { execCmd("formatBlock", "blockquote") }
-                    ToolChip("Clear") { execCmd("removeFormat") }
-                    Box {
-                        ToolChip("Font ▾") { fontMenuOpen = true }
-                        DropdownMenu(expanded = fontMenuOpen, onDismissRequest = { fontMenuOpen = false }) {
-                            fonts.forEach { (label, stack) ->
-                                DropdownMenuItem(
-                                    text = { Text(label) },
-                                    onClick = { execCmd("fontName", stack); fontMenuOpen = false }
-                                )
-                            }
-                        }
-                    }
-                    listOf("12px" to "2", "14px" to "3", "16px" to "3", "18px" to "4", "24px" to "5", "32px" to "6").forEach { (lbl, sz) ->
-                        ToolChip(lbl) { execCmd("fontSize", sz) }
-                    }
                     ToolChip("B") { execCmd("bold") }
                     ToolChip("I") { execCmd("italic") }
                     ToolChip("U") { execCmd("underline") }
-                    ToolChip("S") { execCmd("strikeThrough") }
                     ToolChip("• List") { execCmd("insertUnorderedList") }
                     ToolChip("1. List") { execCmd("insertOrderedList") }
-                    ToolChip("Left") { execCmd("justifyLeft") }
-                    ToolChip("Center") { execCmd("justifyCenter") }
-                    ToolChip("Right") { execCmd("justifyRight") }
                     ToolChip("Link") { showLinkDialog = true }
                     ToolChip("Unlink") { execCmd("unlink") }
-                    ToolChip("HR") { execCmd("insertHorizontalRule") }
-                    ToolChip("BR") { insertHtml("<br />") }
                     ToolChip("More") { showMoreSheet = true }
                 }
 
@@ -747,6 +723,32 @@ fun VisualHtmlEditorPanel(
                     ToolChip("Image URL") { showImageDialog = true }
                     ToolChip("Upload Img") { imagePicker.launch("image/*") }
                     ToolChip("Table") { showTableDialog = true }
+                    ToolChip("P") { execCmd("formatBlock", "p") }
+                    ToolChip("H1") { execCmd("formatBlock", "h1") }
+                    ToolChip("H2") { execCmd("formatBlock", "h2") }
+                    ToolChip("H3") { execCmd("formatBlock", "h3") }
+                    ToolChip("Quote") { execCmd("formatBlock", "blockquote") }
+                    ToolChip("Clear") { execCmd("removeFormat") }
+                    ToolChip("S") { execCmd("strikeThrough") }
+                    ToolChip("Left") { execCmd("justifyLeft") }
+                    ToolChip("Center") { execCmd("justifyCenter") }
+                    ToolChip("Right") { execCmd("justifyRight") }
+                    ToolChip("HR") { execCmd("insertHorizontalRule") }
+                    ToolChip("BR") { insertHtml("<br />") }
+                    Box {
+                        ToolChip("Font ▾") { fontMenuOpen = true }
+                        DropdownMenu(expanded = fontMenuOpen, onDismissRequest = { fontMenuOpen = false }) {
+                            fonts.forEach { (label, stack) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = { execCmd("fontName", stack); fontMenuOpen = false }
+                                )
+                            }
+                        }
+                    }
+                    listOf("12px" to "2", "14px" to "3", "16px" to "3", "18px" to "4", "24px" to "5", "32px" to "6").forEach { (lbl, sz) ->
+                        ToolChip(lbl) { execCmd("fontSize", sz) }
+                    }
                 }
             }
         }

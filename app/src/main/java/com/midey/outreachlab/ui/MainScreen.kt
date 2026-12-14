@@ -6,9 +6,18 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,6 +31,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,8 +44,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.midey.outreachlab.data.RowState
 import com.midey.outreachlab.ui.components.ConfettiOverlay
+import com.midey.outreachlab.ui.components.FilterPillButton
 import com.midey.outreachlab.ui.components.GlowProgressBar
 import com.midey.outreachlab.ui.components.GlowSkeletonBox
 import com.midey.outreachlab.ui.components.ToastHostBanner
@@ -42,7 +55,9 @@ import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.ui.theme.parseHexColorOrNull
 import com.midey.outreachlab.utils.BiometricHelper
 import com.midey.outreachlab.utils.CrashRecoveryManager
+import com.midey.outreachlab.utils.EmailIntentHelper
 import com.midey.outreachlab.utils.VictoryCardRenderer
+import com.midey.outreachlab.utils.ValidityStatus
 
 private enum class MainDestination(val label: String) {
     SEND("Send"),
@@ -81,6 +96,30 @@ private fun LeadTabSection(
 
 @Composable
 private fun QueueScreenContent(vm: OutreachViewModel, state: WorkspaceUiState) {
+    val p = LocalGlowPalette.current
+    if (state.isParsingFile) {
+        LeadTabSection(title = "Loading queue") {
+            GlowSkeletonBox(height = 18.dp)
+            GlowSkeletonBox(height = 18.dp)
+            GlowSkeletonBox(height = 18.dp)
+        }
+        return
+    }
+    if (state.allRows.isEmpty()) {
+        LeadTabSection(title = "Queue") {
+            Text(
+                text = "No leads loaded yet",
+                style = MaterialTheme.typography.titleMedium,
+                color = p.textPrimary
+            )
+            Text(
+                text = "Import a CSV from Leads to start building your queue.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = p.textMuted
+            )
+        }
+        return
+    }
     LeadTabSection(title = "Queue & filters") {
         QueueAndFiltersContent(vm = vm, state = state)
     }
@@ -94,20 +133,63 @@ private fun QueueScreenContent(vm: OutreachViewModel, state: WorkspaceUiState) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VirtualizedLeadList(state: WorkspaceUiState) {
+private fun VirtualizedLeadList(vm: OutreachViewModel, state: WorkspaceUiState) {
     val p = LocalGlowPalette.current
-    var query by remember { mutableStateOf("") }
-    val filteredRows = remember(query, state.allRows) {
+    val context = LocalContext.current
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedFilter by rememberSaveable { mutableStateOf("All") }
+    var selectedRowIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var detailsOpen by rememberSaveable { mutableStateOf(false) }
+    val emailHeader = state.activeCampaign.targetEmailHeader
+    val duplicateEmails = remember(state.allRows, emailHeader) {
+        state.allRows
+            .mapNotNull { it.data[emailHeader]?.trim()?.lowercase()?.takeIf(String::isNotBlank) }
+            .groupingBy { it }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
+    }
+    val validCount = remember(state.allRows) {
+        state.allRows.count { it.validityStatus == ValidityStatus.VALID.dbValue }
+    }
+    val duplicateCount = remember(state.allRows, duplicateEmails) {
+        state.allRows.count { row ->
+            row.data[emailHeader]?.trim()?.lowercase() in duplicateEmails
+        }
+    }
+    val filteredRows by remember(query, selectedFilter, state.allRows, duplicateEmails) {
+        derivedStateOf {
         val q = query.trim()
-        if (q.isEmpty()) state.allRows
-        else state.allRows.filter { row ->
-            "#${row.rowIndex}".contains(q, true) ||
+        state.allRows.filter { row ->
+            val statusMatches = when (selectedFilter) {
+                "Valid" -> row.validityStatus == ValidityStatus.VALID.dbValue
+                "Invalid" -> row.validityStatus in setOf(
+                    ValidityStatus.INVALID_SYNTAX.dbValue,
+                    ValidityStatus.INVALID_DOMAIN.dbValue,
+                    ValidityStatus.NO_MAIL_SERVER.dbValue
+                )
+                "Duplicates" -> row.data[emailHeader]?.trim()?.lowercase() in duplicateEmails
+                else -> true
+            }
+            val queryMatches = q.isEmpty() ||
+                "#${row.rowIndex}".contains(q, true) ||
                 row.data.values.any { it.contains(q, true) }
+            statusMatches && queryMatches
+        }
         }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LeadMetricCard("Total", state.allRows.size, Modifier.weight(1f), p.sky)
+            LeadMetricCard("Valid", validCount, Modifier.weight(1f), p.success)
+            LeadMetricCard("Duplicates", duplicateCount, Modifier.weight(1f), p.amber)
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -116,6 +198,21 @@ private fun VirtualizedLeadList(state: WorkspaceUiState) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf("All", "Valid", "Invalid", "Duplicates").forEach { filter ->
+                FilterPillButton(
+                    label = filter,
+                    selected = selectedFilter == filter,
+                    onClick = { selectedFilter = filter },
+                    accent = p.sky
+                )
+            }
+        }
         Text(
             text = "${filteredRows.size} leads",
             style = MaterialTheme.typography.bodySmall,
@@ -133,7 +230,12 @@ private fun VirtualizedLeadList(state: WorkspaceUiState) {
                 Surface(
                     color = p.surface2,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            selectedRowIndex = row.rowIndex
+                            detailsOpen = true
+                        }
                 ) {
                     Row(
                         modifier = Modifier
@@ -174,7 +276,58 @@ private fun VirtualizedLeadList(state: WorkspaceUiState) {
                                 )
                             }
                         }
+
+                        val selectedRow = selectedRowIndex?.let { index ->
+                            state.allRows.firstOrNull { it.rowIndex == index }
+                        }
+                        if (detailsOpen && selectedRow != null) {
+                            ModalBottomSheet(
+                                onDismissRequest = { detailsOpen = false },
+                                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        text = "Lead #${selectedRow.rowIndex}",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = p.textPrimary
+                                    )
+                                    selectedRow.data.entries.filter { it.value.isNotBlank() }.forEach { (column, value) ->
+                                        Surface(
+                                            color = p.surface2,
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(modifier = Modifier.padding(12.dp)) {
+                                                Text(column, style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                                                Text(value, style = MaterialTheme.typography.bodyMedium, color = p.textPrimary)
+                                            }
+                                        }
+                                    }
+                                    Button(
+                                        onClick = {
+                                            val details = selectedRow.data.entries
+                                                .filter { it.value.isNotBlank() }
+                                                .joinToString("\n") { (column, value) -> "$column: $value" }
+                                            EmailIntentHelper.copyPlainText(context, "Lead details", details)
+                                            vm.showToast("Lead details copied")
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Copy all")
+                                    }
+                                    Spacer(Modifier.height(16.dp))
+                                }
+                            }
+                        }
                     }
+
                 }
             }
         }
@@ -182,8 +335,40 @@ private fun VirtualizedLeadList(state: WorkspaceUiState) {
 }
 
 @Composable
+private fun LeadMetricCard(
+    label: String,
+    value: Int,
+    modifier: Modifier,
+    accent: androidx.compose.ui.graphics.Color
+) {
+    val p = LocalGlowPalette.current
+    Surface(
+        color = p.surface2,
+        shape = RoundedCornerShape(14.dp),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = value.toString(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = accent
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = p.textMuted
+            )
+        }
+    }
+}
+
+@Composable
 fun OutreachLabRoot(vm: OutreachViewModel) {
-    val state by vm.state.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     if (!state.isInitialized) {
@@ -335,6 +520,7 @@ private fun StartupSplashScreen(
     }
 }
 
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun MainScreen(
     vm: OutreachViewModel,
@@ -346,10 +532,12 @@ fun MainScreen(
     var selectedDestination by remember { mutableStateOf(MainDestination.SEND) }
     var previousDestination by remember { mutableStateOf(MainDestination.SEND) }
     var settingsSectionToOpen by remember { mutableStateOf<Int?>(null) }
+    var settingsDetailOpen by remember { mutableStateOf(false) }
     val sendScrollState = rememberScrollState()
     val queueScrollState = rememberScrollState()
     val leadsScrollState = rememberScrollState()
     var showExitDialog by remember { mutableStateOf(false) }
+    val saveableStateHolder = rememberSaveableStateHolder()
     val nextIdx = state.activeQueueIndices.firstOrNull()
     val ownerPending = state.ownerEmails.values.firstOrNull { it.rowState == RowState.PENDING }
     val ownerModeActive = (state.ownerConfig.useOwnerQueueInNormalMode || state.ownerConfig.useMovableSendQueue) && ownerPending != null
@@ -414,24 +602,15 @@ fun MainScreen(
             .imePadding()
     ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                StickyTopHeader(
+                if (!settingsDetailOpen) StickyTopHeader(
                     screenTitle = when (selectedDestination) {
                         MainDestination.SEND -> "Send"
                         MainDestination.QUEUE -> "Queue"
                         MainDestination.LEADS -> "Leads"
                         MainDestination.SETTINGS -> "Settings"
                     },
-                    screenSubtitle = when (selectedDestination) {
-                        MainDestination.SEND -> "Outreach Lab"
-                        MainDestination.QUEUE -> "${state.totalPendingCount} pending · ${state.totalProcessedCount} done"
-                        MainDestination.LEADS -> "${state.allRows.size} leads"
-                        MainDestination.SETTINGS -> "App preferences"
-                    },
-                    userName = state.userName,
                     isDarkMode = p.isDark,
-                    dragUnlocked = state.dragSendUnlocked,
                     onToggleTheme = { vm.toggleDarkMode(p.isDark) },
-                    onDoubleTapTheme = { vm.resetDragPosition() },
                     onDoubleTapTitle = { vm.toggleDragSendUnlocked() },
                     onOpenProfile = {
                         previousDestination = selectedDestination
@@ -459,7 +638,16 @@ fun MainScreen(
                     )
                 }
 
-                when (selectedDestination) {
+                AnimatedContent(
+                    targetState = selectedDestination,
+                    transitionSpec = {
+                        (fadeIn() + slideInHorizontally(initialOffsetX = { it / 6 }))
+                            .togetherWith(fadeOut() + slideOutHorizontally(targetOffsetX = { -it / 6 }))
+                    },
+                    label = "main_tab_transition"
+                ) { destination ->
+                    saveableStateHolder.SaveableStateProvider(destination.name) {
+                when (destination) {
                     MainDestination.SETTINGS -> SettingsDrawerSheet(
                         vm = vm,
                         state = state,
@@ -474,10 +662,11 @@ fun MainScreen(
                                 .onFailure { vm.showToast("Unable to open file picker: ${it.message}", isError = true) }
                         },
                         onBackupExport = { exportBackupLauncher.launch("midey_outreach_backup.json") },
-                        onBackupRestore = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) }
+                        onBackupRestore = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) },
+                        onDetailStateChanged = { settingsDetailOpen = it }
                     )
                     else -> {
-                        val scrollState = when (selectedDestination) {
+                        val scrollState = when (destination) {
                             MainDestination.SEND -> sendScrollState
                             MainDestination.QUEUE -> queueScrollState
                             MainDestination.LEADS -> leadsScrollState
@@ -491,7 +680,7 @@ fun MainScreen(
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            when (selectedDestination) {
+                            when (destination) {
                                 MainDestination.SEND -> {
                                     if (state.aiPanelOpen) {
                                         AIOutreachPanel(
@@ -554,7 +743,7 @@ fun MainScreen(
                                         })
                                     }
                                     LeadTabSection(title = "Leads") {
-                                        VirtualizedLeadList(state = state)
+                                        VirtualizedLeadList(vm = vm, state = state)
                                     }
                                     LeadTabSection(title = "CSV Lookup") {
                                         LeadLookupContent(state = state, onToast = { vm.showToast(it) })
@@ -567,9 +756,11 @@ fun MainScreen(
                             Spacer(Modifier.height(if (showFloatingSend) 82.dp else 16.dp))
                         }
                     }
+                    }
+                    }
                 }
 
-                if (selectedDestination == MainDestination.SEND) {
+                if (selectedDestination == MainDestination.SEND && !settingsDetailOpen) {
                     Surface(
                         color = p.surface1,
                         tonalElevation = 3.dp,
@@ -607,7 +798,10 @@ fun MainScreen(
                     }
                 }
 
-                NavigationBar(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+                if (!settingsDetailOpen) NavigationBar(
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
+                    containerColor = p.surface1
+                ) {
                     MainDestination.entries.forEach { destination ->
                         NavigationBarItem(
                             selected = selectedDestination == destination,
@@ -626,7 +820,14 @@ fun MainScreen(
                                 Icon(icon, contentDescription = destination.label)
                             },
                             label = { Text(destination.label) },
-                            alwaysShowLabel = true
+                            alwaysShowLabel = true,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = p.sky,
+                                selectedTextColor = p.sky,
+                                indicatorColor = p.sky.copy(alpha = 0.14f),
+                                unselectedIconColor = p.textMuted,
+                                unselectedTextColor = p.textMuted
+                            )
                         )
                     }
                 }

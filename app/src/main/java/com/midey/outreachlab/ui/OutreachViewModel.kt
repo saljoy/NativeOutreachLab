@@ -1174,6 +1174,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
             val candidatePending = mutableListOf<Pair<LeadRowItem, Boolean>>()
             val candidateProcessed = mutableListOf<LeadRowItem>()
             val candidateAll = mutableListOf<Pair<LeadRowItem, Boolean>>()
+            val invalidValidityStatuses = setOf("invalid-syntax", "invalid-domain", "no-mail-server")
 
             val startFloor = snapshot.startFromRow ?: 0
 
@@ -1194,7 +1195,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 if (item.rowIndex < startFloor) continue
 
                 if (snapshot.hideContacted && isRowContacted(item)) continue
-                if (snapshot.hideInvalid && item.validityStatus in setOf("invalid-syntax", "invalid-domain", "no-mail-server")) continue
+                if (snapshot.hideInvalid && item.validityStatus in invalidValidityStatuses) continue
 
                 if (camp.filterStrictMode && rules.isNotEmpty() && !ruleOk) {
                     if (item.state == RowState.PENDING) hiddenStrict++
@@ -1205,6 +1206,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                     QueueViewFilter.ACTIVE_ONLY -> if (item.state == RowState.PENDING) candidatePending.add(item to ruleOk)
                     QueueViewFilter.ALL -> if (item.state != RowState.SKIPPED) candidateAll.add(item to ruleOk)
                     QueueViewFilter.PROCESSED -> Unit
+                    QueueViewFilter.FAILED -> if (item.state == RowState.SKIPPED) candidateAll.add(item to ruleOk)
                 }
             }
 
@@ -1212,6 +1214,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 QueueViewFilter.ACTIVE_ONLY -> candidatePending
                 QueueViewFilter.ALL -> candidateAll
                 QueueViewFilter.PROCESSED -> emptyList()
+                QueueViewFilter.FAILED -> candidateAll
             }
 
             val comparator = Comparator<Pair<LeadRowItem, Boolean>> { a, b ->

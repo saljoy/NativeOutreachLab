@@ -172,13 +172,13 @@ fun GlowSkeletonBox(
 fun GlowCard(
     modifier: Modifier = Modifier,
     glowColor: Color? = null,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 16.dp,
     containerColor: Color? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalGlowPalette.current
-    val borderCol = glowColor?.copy(alpha = 0.50f) ?: p.borderSubtle
+    val borderCol = glowColor?.copy(alpha = 0.20f) ?: p.borderSubtle
     val shadowModifier = if (glowColor != null) {
         Modifier.shadow(
             elevation = 4.dp,
@@ -195,7 +195,7 @@ fun GlowCard(
             .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
         shape = RoundedCornerShape(cornerRadius),
         color = containerColor ?: p.surface1,
-        border = BorderStroke(1.dp, borderCol)
+        border = if (borderCol == Color.Transparent) null else BorderStroke(1.dp, borderCol)
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -221,7 +221,7 @@ fun MonoBadge(
             text = text,
             color = fg,
             fontSize = 10.sp,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -238,13 +238,13 @@ fun FilterPillButton(
     val p = LocalGlowPalette.current
     val activeCol = accent ?: p.sky
     val bg = if (selected) activeCol.copy(alpha = 0.16f) else p.surface2
-    val border = if (selected) activeCol else p.borderSubtle
+    val border = if (selected) activeCol.copy(alpha = 0.45f) else Color.Transparent
     val fg = if (selected) activeCol else p.textMuted
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(bg)
-            .border(1.dp, border, RoundedCornerShape(50))
+            .then(if (border == Color.Transparent) Modifier else Modifier.border(1.dp, border, RoundedCornerShape(50)))
             .clickable(onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
@@ -253,7 +253,7 @@ fun FilterPillButton(
             text = label,
             color = fg,
             fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = FontFamily.SansSerif,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             textAlign = TextAlign.Center
         )
@@ -274,8 +274,8 @@ fun CollapsibleSubSection(
     val highlight = accent ?: p.sky
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = p.surface2.copy(alpha = 0.65f),
-        border = BorderStroke(1.dp, if (expanded) highlight.copy(alpha = 0.4f) else p.borderSubtle),
+        color = p.surface2,
+        border = null,
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
@@ -399,12 +399,15 @@ fun CompactOutlinedButton(
     borderColor: Color? = null
 ) {
     val p = LocalGlowPalette.current
-    OutlinedButton(
+    Button(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.defaultMinSize(minWidth = 1.dp, minHeight = 36.dp),
-        shape = RoundedCornerShape(50),
-        border = BorderStroke(1.dp, borderColor ?: p.borderStrong),
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = p.surface2,
+            contentColor = textColor ?: p.textPrimary
+        ),
         contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp)
     ) {
         Text(

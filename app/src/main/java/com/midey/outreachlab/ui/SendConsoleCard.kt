@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,9 +59,9 @@ fun SendConsoleCard(
     flattener: HtmlClipboardFlattener
 ) {
     val p = LocalGlowPalette.current
-    var consoleExpanded by remember { mutableStateOf(true) }
-    var editorMode by remember { mutableStateOf("Edit") }
-    var previewWidth by remember { mutableIntStateOf(375) }
+    var consoleExpanded by rememberSaveable { mutableStateOf(true) }
+    var editorMode by rememberSaveable { mutableStateOf("Edit") }
+    var previewWidth by rememberSaveable { mutableIntStateOf(375) }
 
     val camp = state.activeCampaign
     val layout = state.layout
@@ -104,6 +105,24 @@ fun SendConsoleCard(
 
         if (consoleExpanded) {
             Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Campaign progress", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                Text(
+                    text = "${state.totalProcessedCount} / ${state.allRows.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = p.textPrimary
+                )
+            }
+            GlowProgressBar(
+                progress = if (state.allRows.isEmpty()) 0f else state.totalProcessedCount.toFloat() / state.allRows.size,
+                height = 5.dp,
+                color = p.sky,
+                trackColor = p.surface2
+            )
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
                 if (layout.showBlockSubjectBody) {
@@ -732,12 +751,12 @@ private fun ComposerBlock(
     val sampleEmail = sampleRow?.data?.get(emailH) ?: ""
     val derivedEmailName = TemplateEngine.deriveEmailName(sampleEmail, state.dropTwoLetterParts)
 
-    var htmlEditorTab by remember(state.layout.showHtmlModeTabs, state.layout.preferVisualHtmlEditor) {
+    var htmlEditorTab by rememberSaveable(state.layout.showHtmlModeTabs, state.layout.preferVisualHtmlEditor) {
         mutableIntStateOf(if (!state.layout.showHtmlModeTabs || state.layout.preferVisualHtmlEditor) 1 else 0)
     }
-    var tagsExpanded by remember(camp.headers.size) { mutableStateOf(camp.headers.size <= 12) }
-    var sigsExpanded by remember { mutableStateOf(false) }
-    var previewMenuOpen by remember { mutableStateOf(false) }
+    var tagsExpanded by rememberSaveable(camp.headers.size) { mutableStateOf(camp.headers.size <= 12) }
+    var sigsExpanded by rememberSaveable { mutableStateOf(false) }
+    var previewMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -932,11 +951,21 @@ private fun SubjectFieldBox(
     val p = LocalGlowPalette.current
     val subjectTfv by vm.subjectField.collectAsState()
     val isLoading = spintaxLoadingField == ComposerFocusField.SUBJECT
-    OutlinedTextField(
+    TextField(
         value = subjectTfv,
         onValueChange = { vm.onSubjectChange(it) },
         label = { Text("Subject (supports {Hi|Hello} spintax)") },
-        textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
+        textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.SansSerif, fontSize = 14.sp),
+        shape = RoundedCornerShape(12.dp),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = p.surface2,
+            unfocusedContainerColor = p.surface2,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            cursorColor = p.sky,
+            focusedTextColor = p.textPrimary,
+            unfocusedTextColor = p.textPrimary
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .onFocusChanged { if (it.isFocused) vm.lastFocusedField = ComposerFocusField.SUBJECT }
@@ -969,12 +998,22 @@ private fun PlainBodyEditorBox(
     val p = LocalGlowPalette.current
     val plainBodyTfv by vm.plainBodyField.collectAsState()
     val isLoading = spintaxLoadingField == ComposerFocusField.PLAIN_BODY
-    OutlinedTextField(
+    TextField(
         value = plainBodyTfv,
         onValueChange = { vm.onPlainBodyChange(it) },
         label = { Text("Plain-Text Body") },
         minLines = 5,
-        textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
+        textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.SansSerif, fontSize = 14.sp),
+        shape = RoundedCornerShape(12.dp),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = p.surface2,
+            unfocusedContainerColor = p.surface2,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            cursorColor = p.sky,
+            focusedTextColor = p.textPrimary,
+            unfocusedTextColor = p.textPrimary
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .onFocusChanged { if (it.isFocused) vm.lastFocusedField = ComposerFocusField.PLAIN_BODY }
@@ -1012,12 +1051,22 @@ private fun HtmlEditorContainer(
         if (state.layout.showFormattingTools) {
             HtmlCodeRichToolsBar(codeValue = htmlCodeTfv, onCodeChange = { vm.onHtmlCodeChange(it) })
         }
-        OutlinedTextField(
+        TextField(
             value = htmlCodeTfv,
             onValueChange = { vm.onHtmlCodeChange(it) },
             label = { Text("HTML Source") },
             minLines = 7,
             textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
+            shape = RoundedCornerShape(12.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = p.surface2,
+                unfocusedContainerColor = p.surface2,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                cursorColor = p.sky,
+                focusedTextColor = p.textPrimary,
+                unfocusedTextColor = p.textPrimary
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { if (it.isFocused) vm.lastFocusedField = ComposerFocusField.HTML_CODE }
@@ -1132,9 +1181,9 @@ private fun LiveHtmlPreviewBlock(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mobileMode = previewWidth > 0
-    var zoom by remember { mutableIntStateOf(100) }
-    var allowPreviewScroll by remember { mutableStateOf(false) }
-    var previewExpanded by remember { mutableStateOf(false) }
+    var zoom by rememberSaveable { mutableIntStateOf(100) }
+    var allowPreviewScroll by rememberSaveable { mutableStateOf(false) }
+    var previewExpanded by rememberSaveable { mutableStateOf(false) }
     var isFlatteningCopy by remember { mutableStateOf(false) }
     var isPreviewWebLoading by remember(renderRecoveryKey) { mutableStateOf(true) }
 
@@ -1374,8 +1423,8 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
     val p = LocalGlowPalette.current
     val context = LocalContext.current
     val camp = state.activeCampaign
-    var searchEmailQuery by remember { mutableStateOf(camp.queueSearchPersisted) }
-    var processedSearch by remember { mutableStateOf("") }
+    var searchEmailQuery by rememberSaveable(camp.id) { mutableStateOf(camp.queueSearchPersisted) }
+    var processedSearch by rememberSaveable { mutableStateOf("") }
     var presetNameInput by remember { mutableStateOf("") }
     var columnAnalysis by remember { mutableStateOf<ColumnAnalysisResult?>(null) }
 
@@ -1386,8 +1435,9 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 FilterPillButton("All", state.queueViewFilter == QueueViewFilter.ALL, { vm.setQueueViewFilter(QueueViewFilter.ALL) })
-                FilterPillButton("Active only", state.queueViewFilter == QueueViewFilter.ACTIVE_ONLY, { vm.setQueueViewFilter(QueueViewFilter.ACTIVE_ONLY) })
-                FilterPillButton("Processed", state.queueViewFilter == QueueViewFilter.PROCESSED, { vm.setQueueViewFilter(QueueViewFilter.PROCESSED) })
+                FilterPillButton("Pending", state.queueViewFilter == QueueViewFilter.ACTIVE_ONLY, { vm.setQueueViewFilter(QueueViewFilter.ACTIVE_ONLY) })
+                FilterPillButton("Done", state.queueViewFilter == QueueViewFilter.PROCESSED, { vm.setQueueViewFilter(QueueViewFilter.PROCESSED) })
+                FilterPillButton("Failed", state.queueViewFilter == QueueViewFilter.FAILED, { vm.setQueueViewFilter(QueueViewFilter.FAILED) }, accent = p.error)
                 if (state.dedupeEnabled) {
                     FilterPillButton("Hide contacted", state.hideContacted, { vm.toggleHideContacted() }, accent = p.amber)
                 }
@@ -1555,10 +1605,18 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
             val emailH = camp.targetEmailHeader
             val found = remember(q, state.allRows) {
                 state.allRows.filter { r ->
-                    "#${r.rowIndex}".contains(q, true) ||
+                    val statusMatches = when (state.queueViewFilter) {
+                        QueueViewFilter.ALL -> r.state != RowState.SKIPPED
+                        QueueViewFilter.ACTIVE_ONLY -> r.state == RowState.PENDING
+                        QueueViewFilter.PROCESSED -> r.state == RowState.PROCESSED
+                        QueueViewFilter.FAILED -> r.state == RowState.SKIPPED
+                    }
+                    statusMatches && (
+                        "#${r.rowIndex}".contains(q, true) ||
                         r.rowIndex.toString() == q ||
                         (r.data[emailH] ?: "").contains(q, true) ||
                         r.data.values.any { it.contains(q, true) }
+                    )
                 }.take(50)
             }
             if (found.isNotEmpty()) {
@@ -1597,6 +1655,10 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
                                     MonoBadge("done", p.success)
                                     Spacer(Modifier.width(4.dp))
                                 }
+                                if (r.state == RowState.SKIPPED) {
+                                    MonoBadge("failed", p.error)
+                                    Spacer(Modifier.width(4.dp))
+                                }
                                 CompactOutlinedButton("Load", textColor = p.amber, onClick = { vm.setJumpToRow(r.rowIndex) })
                             }
                         }
@@ -1626,6 +1688,14 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)
         ) {
+            if (processedItems.isEmpty()) {
+                Text(
+                    text = "No done leads match this search",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = p.textMuted,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
             LazyColumn(contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(processedItems, key = { it.rowIndex }) { r ->
                     Row(

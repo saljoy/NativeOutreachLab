@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,7 +86,7 @@ fun AnalyticsBoard(
     onOpenOwnerMode: () -> Unit
 ) {
     val p = LocalGlowPalette.current
-    var expanded by remember { mutableStateOf(true) }
+    var expanded by rememberSaveable { mutableStateOf(true) }
     var showResetDialog by remember { mutableStateOf(false) }
     var showBccPersistDialog by remember { mutableStateOf(false) }
     var showEditAnalyticsDialog by remember { mutableStateOf(false) }

@@ -1,54 +1,41 @@
 package com.midey.outreachlab.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MailOutline
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.midey.outreachlab.ui.components.MonoBadge
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun StickyTopHeader(
     screenTitle: String,
-    screenSubtitle: String,
-    userName: String,
     isDarkMode: Boolean,
-    dragUnlocked: Boolean,
     onToggleTheme: () -> Unit,
-    onDoubleTapTheme: () -> Unit,
     onDoubleTapTitle: () -> Unit,
     onOpenProfile: () -> Unit,
     onRequestWipe: () -> Unit
 ) {
     val p = LocalGlowPalette.current
+    var overflowExpanded by remember { mutableStateOf(false) }
 
     Surface(
         color = p.surface1,
-        border = BorderStroke(1.dp, p.borderSubtle),
-        shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
+        TopAppBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
@@ -57,129 +44,55 @@ fun StickyTopHeader(
                     indication = null,
                     onClick = {},
                     onDoubleClick = onDoubleTapTitle
-                )
-                .padding(horizontal = 8.dp, vertical = 6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Left: Theme Toggle
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(p.surface2)
-                            .border(1.dp, p.borderSubtle, RoundedCornerShape(8.dp))
-                            .combinedClickable(
-                                onClick = onToggleTheme,
-                                onDoubleClick = onDoubleTapTheme
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (isDarkMode) "☀" else "☾",
-                            fontSize = 14.sp,
-                            color = p.amber
-                        )
-                    }
+                ),
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = p.surface1,
+                titleContentColor = p.textPrimary,
+                actionIconContentColor = p.textPrimary
+            ),
+            title = {
+                Column {
+                    Text(
+                        text = screenTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-
-                // Center: Glowing Icon Badge + Title + Counter
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp)
-                        .combinedClickable(
-                            onClick = {},
-                            onDoubleClick = onDoubleTapTitle
-                        )
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(p.sky.copy(alpha = 0.14f))
-                            .border(1.dp, p.sky.copy(alpha = 0.55f), RoundedCornerShape(9.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MailOutline,
-                            contentDescription = null,
-                            tint = p.sky,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = screenTitle,
-                            color = p.textPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = screenSubtitle,
-                            color = p.textMuted,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 10.sp,
-                            maxLines = 1
-                        )
-                    }
+            },
+            actions = {
+                IconButton(onClick = onOpenProfile) {
+                    Icon(Icons.Default.Person, contentDescription = "Profile")
                 }
-
-                // Right: Profile + Trash
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (userName.isNotBlank()) {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(p.surface2)
-                                .border(1.dp, p.borderSubtle, RoundedCornerShape(18.dp))
-                                .clickable(onClick = onOpenProfile)
-                                .padding(horizontal = 7.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Person, contentDescription = "Profile", tint = p.sky, modifier = Modifier.size(12.dp))
-                            Spacer(Modifier.width(3.dp))
-                            Text(
-                                text = userName,
-                                color = p.textPrimary,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 58.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(2.dp))
+                Box {
+                    IconButton(onClick = { overflowExpanded = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "More actions")
                     }
-                    IconButton(
-                        onClick = onRequestWipe,
-                        modifier = Modifier.size(34.dp)
+                    DropdownMenu(
+                        expanded = overflowExpanded,
+                        onDismissRequest = { overflowExpanded = false }
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Wipe local data",
-                            tint = p.error,
-                            modifier = Modifier.size(19.dp)
+                        DropdownMenuItem(
+                            text = { Text(if (isDarkMode) "Use light theme" else "Use dark theme") },
+                            leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                            onClick = {
+                                overflowExpanded = false
+                                onToggleTheme()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Wipe local data", color = p.error) },
+                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = p.error) },
+                            onClick = {
+                                overflowExpanded = false
+                                onRequestWipe()
+                            }
                         )
                     }
                 }
             }
-
-            if (dragUnlocked) {
-                Spacer(Modifier.height(4.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    MonoBadge(text = "DRAG UNLOCKED · double-tap title to lock", color = p.amber)
-                }
-            }
-        }
+        )
     }
 }
 
