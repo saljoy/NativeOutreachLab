@@ -3,7 +3,6 @@ package com.midey.outreachlab.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,7 +80,6 @@ fun OwnerModeModal(
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = p.surface1,
-            border = BorderStroke(1.dp, p.borderStrong),
             modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 460.dp).heightIn(max = 620.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -116,10 +114,10 @@ fun OwnerModeModal(
                         )
                     }
                     if (isImportingOwner) {
-                        Text("Parsing & saving owner emails…", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = p.amber)
+                        Text("Parsing & saving owner emails…", fontFamily = FontFamily.SansSerif, fontSize = 10.sp, color = p.amber)
                         GlowProgressBar(color = p.amber, trackColor = p.surface2)
                     }
-                    OutlinedTextField(
+                    TextField(
                         value = pasteInput,
                         onValueChange = { pasteInput = it },
                         label = { Text("Paste email batch here") },
@@ -128,10 +126,10 @@ fun OwnerModeModal(
                         modifier = Modifier.fillMaxWidth()
                     )
                     importReport?.let {
-                        Text(it, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.sky)
+                        Text(it, fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.sky)
                     }
 
-                    Text("Matched to CSV leads: $matchedCount · Unmatched: ${unmatchedEntries.size}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textPrimary)
+                    Text("Matched to CSV leads: $matchedCount · Unmatched: ${unmatchedEntries.size}", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.textPrimary)
                     if (unmatchedEntries.isNotEmpty()) {
                         TextButton(onClick = { showUnmatched = !showUnmatched }) {
                             Text(if (showUnmatched) "Hide unmatched (${unmatchedEntries.size})" else "Show unmatched (${unmatchedEntries.size})", fontSize = 11.sp)
@@ -172,7 +170,7 @@ fun OwnerModeModal(
 
                     var colorInput by remember(oc.sendColorHex) { mutableStateOf(oc.sendColorHex) }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
+                        TextField(
                             value = colorInput,
                             onValueChange = {
                                 colorInput = it
@@ -187,14 +185,13 @@ fun OwnerModeModal(
                                 .size(32.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(parseHexColorOrNull(colorInput) ?: p.amber)
-                                .border(1.dp, p.borderStrong, RoundedCornerShape(8.dp))
                         )
                     }
 
                     Text("Owner Email Signatures:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
                     oc.signatures.forEachIndexed { idx, sig ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedTextField(
+                            TextField(
                                 value = sig,
                                 onValueChange = { txt ->
                                     val list = oc.signatures.toMutableList()
@@ -220,7 +217,7 @@ fun OwnerModeModal(
                         )
                     }
 
-                    OutlinedTextField(
+                    TextField(
                         value = lookupQuery,
                         onValueChange = { lookupQuery = it },
                         label = { Text("Check a Lead (email or #row)") },
@@ -237,7 +234,7 @@ fun OwnerModeModal(
                         }
                         if (found != null) {
                             val mailtoLen = TemplateEngine.buildMailto(found.email, found.subject, found.body).length
-                            Text("Found: ${found.subject} (mailto: $mailtoLen chars${if (mailtoLen > 2000) " ⚠ >2000" else ""})", fontSize = 11.sp, color = p.sky, fontFamily = FontFamily.Monospace)
+                            Text("Found: ${found.subject} (mailto: $mailtoLen chars${if (mailtoLen > 2000) " ⚠ >2000" else ""})", fontSize = 11.sp, color = p.sky, fontFamily = FontFamily.SansSerif)
                         }
                     }
 
@@ -311,11 +308,10 @@ fun OwnerQueuePreviewSection(
                 Surface(
                     color = Color.White,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, p.borderStrong),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("To: ${nextEntry.email}", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Color(0xFF161E2E))
+                        Text("To: ${nextEntry.email}", fontFamily = FontFamily.SansSerif, fontSize = 12.sp, color = Color(0xFF161E2E))
                         Text("Subject: ${nextEntry.subject}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFD97706))
                         Divider()
                         Text(nextEntry.body, fontSize = 12.sp, color = Color(0xFF161E2E))

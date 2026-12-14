@@ -1,6 +1,5 @@
 package com.midey.outreachlab.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,7 +95,7 @@ fun AIOutreachPanel(
             badge = selectedRowIndex?.let { "Row #$it" }
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
+                TextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     label = { Text("Search leads / domains") },
@@ -117,7 +116,6 @@ fun AIOutreachPanel(
                 Surface(
                     color = p.surface2,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, p.borderSubtle),
                     modifier = Modifier.fillMaxWidth().height(170.dp)
                 ) {
                     LazyColumn(contentPadding = PaddingValues(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -136,7 +134,6 @@ fun AIOutreachPanel(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(if (isSel) p.sky.copy(alpha = 0.14f) else p.surface1)
-                                    .border(1.dp, if (isSel) p.sky else p.borderSubtle, RoundedCornerShape(8.dp))
                                     .clickable {
                                         selectedRowIndex = row.rowIndex
                                         vm.updateActiveCampaign { it.copy(selectedDomainIdx = row.rowIndex) }
@@ -205,14 +202,14 @@ fun AIOutreachPanel(
                     )
                 }
 
-                OutlinedTextField(
+                TextField(
                     value = state.outreachSenderName,
                     onValueChange = { vm.updateAiSenderName(it) },
                     label = { Text("Your Signature Name (auto-appended)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                TextField(
                     value = state.aiPromptText,
                     onValueChange = { vm.updateAiPromptText(it) },
                     label = { Text("AI Outreach Prompt") },
@@ -236,7 +233,7 @@ fun AIOutreachPanel(
                 if (state.aiLoading) {
                     Text(
                         text = "Researching & drafting with ${state.activeProvider.label}…",
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = FontFamily.SansSerif,
                         fontSize = 10.sp,
                         color = p.sky
                     )
@@ -253,7 +250,7 @@ fun AIOutreachPanel(
 
         if (state.aiDraftOutput.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
+            TextField(
                 value = state.aiDraftOutput,
                 onValueChange = { vm.updateAiDraftOutput(it) },
                 label = { Text("Editable AI Output (<subject> / <body>)") },
@@ -276,12 +273,11 @@ fun AIOutreachPanel(
             Surface(
                 color = p.surface2,
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, p.borderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("To: ${toAddr.ifBlank { "(none)" }}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textPrimary)
-                    Text("Subject: ${parsed.subject}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.amber)
+                    Text("To: ${toAddr.ifBlank { "(none)" }}", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.textPrimary)
+                    Text("Subject: ${parsed.subject}", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.amber)
                     Divider(color = p.borderSubtle)
                     Text(previewBody, fontSize = 12.sp, color = p.textPrimary)
                 }

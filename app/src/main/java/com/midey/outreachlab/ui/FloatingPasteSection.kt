@@ -11,7 +11,6 @@ import android.provider.Settings
 import android.text.TextUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -233,7 +232,7 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
         Divider(color = p.borderSubtle)
 
         // Permission Rows
-        Text("Permissions", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.sky)
+        Text("Permissions", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.sky)
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
@@ -269,13 +268,13 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
         // Graphical Flow Chart Header
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text("Graphical Flow Chart", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.sky)
+                Text("Graphical Flow Chart", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.sky)
                 val engText = when (engineStatus.playState) {
                     EnginePlayState.PLAYING -> "Running: ${engineStatus.activeStepLabel} (${engineStatus.currentCycle}/${if (engineStatus.totalCycles == 0) "∞" else engineStatus.totalCycles})"
                     EnginePlayState.PAUSED -> "Paused: ${engineStatus.activeStepLabel}"
                     EnginePlayState.STOPPED -> engineStatus.lastMessage.ifBlank { "Waits: ${draftConfig.formatWaitSummary()}" }
                 }
-                Text(engText, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = p.textMuted)
+                Text(engText, fontFamily = FontFamily.SansSerif, fontSize = 10.sp, color = p.textMuted)
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -327,7 +326,6 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
             Surface(
                 color = p.surface2,
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(if (isRunningStep) 2.dp else 1.dp, stroke),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
@@ -348,7 +346,7 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
                                 .background(baseAccent),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(currentClickOrd.toString(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                            Text(currentClickOrd.toString(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.SansSerif)
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -363,7 +361,7 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
                             FlowStepType.PASTE -> if (preferLiveClipboard) "Outreach Lab Live Clipboard" else "Stored Fallback HTML"
                         }
                         Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                        Text(sub, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = p.textMuted)
+                        Text(sub, fontFamily = FontFamily.SansSerif, fontSize = 10.sp, color = p.textMuted)
                     }
                     if (idx > 0) {
                         Text(
@@ -423,7 +421,6 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
         Surface(
             color = p.success.copy(alpha = 0.12f),
             shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, p.success),
             modifier = Modifier.fillMaxWidth().clickable { showRepeatDialog = true }
         ) {
             Row(
@@ -484,7 +481,7 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
         Divider(color = p.borderSubtle)
 
         // Customize Floating Button & Bar
-        Text("Customize Floating Button", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.sky)
+        Text("Customize Floating Button", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.sky)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Show Play / Pause / Stop Bar", fontSize = 11.sp, color = p.textPrimary, modifier = Modifier.weight(1f))
             Switch(
@@ -493,14 +490,14 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
             )
         }
 
-        Text("Button Size: ${draftConfig.buttonSizeDp} dp", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textMuted)
+        Text("Button Size: ${draftConfig.buttonSizeDp} dp", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.textMuted)
         Slider(
             value = draftConfig.buttonSizeDp.toFloat(),
             onValueChange = { updateDraft(draftConfig.copy(buttonSizeDp = it.roundToInt().coerceIn(40, 76))) },
             valueRange = 40f..76f
         )
 
-        Text("Opacity: ${draftConfig.buttonOpacityPercent}%", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textMuted)
+        Text("Opacity: ${draftConfig.buttonOpacityPercent}%", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.textMuted)
         Slider(
             value = draftConfig.buttonOpacityPercent.toFloat(),
             onValueChange = { updateDraft(draftConfig.copy(buttonOpacityPercent = it.roundToInt().coerceIn(30, 100))) },
@@ -528,7 +525,6 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
         Surface(
             color = p.surface2,
             shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, if (pendingSyncOrSave) p.amber else p.borderSubtle),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -539,7 +535,7 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
                 }
                 Text(
                     text = bannerText,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = FontFamily.SansSerif,
                     fontSize = 10.sp,
                     color = if (pendingSyncOrSave) p.amber else p.success,
                     fontWeight = FontWeight.Bold
@@ -578,7 +574,7 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
                     title = { Text("Click Target $editingStepClickOrd", color = p.textPrimary) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            TextField(
                                 value = xTxt,
                                 onValueChange = { xTxt = it.filter { c -> c.isDigit() } },
                                 label = { Text("X (px)") },
@@ -586,7 +582,7 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            OutlinedTextField(
+                            TextField(
                                 value = yTxt,
                                 onValueChange = { yTxt = it.filter { c -> c.isDigit() } },
                                 label = { Text("Y (px)") },
@@ -631,7 +627,7 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
                     title = { Text("Edit Wait Duration", color = p.textPrimary) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            TextField(
                                 value = amtTxt,
                                 onValueChange = { amtTxt = it.filter { c -> c.isDigit() } },
                                 label = { Text("Duration") },
@@ -691,7 +687,7 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
             containerColor = p.surface1,
             title = { Text("Repeat Count", color = p.textPrimary) },
             text = {
-                OutlinedTextField(
+                TextField(
                     value = repTxt,
                     onValueChange = { repTxt = it.filter { c -> c.isDigit() } },
                     label = { Text("Cycles (0 = infinite)") },
@@ -718,7 +714,7 @@ fun DrawerFloatingPasteSection(vm: OutreachViewModel) {
             containerColor = p.surface1,
             title = { Text("Stored Fallback HTML", color = p.textPrimary) },
             text = {
-                OutlinedTextField(
+                TextField(
                     value = htmlTxt,
                     onValueChange = { htmlTxt = it },
                     label = { Text("Inline-CSS HTML") },

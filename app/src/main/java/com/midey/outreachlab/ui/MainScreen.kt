@@ -13,7 +13,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,7 +74,6 @@ private fun LeadTabSection(
     Surface(
         color = p.surface1,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, p.borderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -190,7 +188,7 @@ private fun VirtualizedLeadList(vm: OutreachViewModel, state: WorkspaceUiState) 
             LeadMetricCard("Valid", validCount, Modifier.weight(1f), p.success)
             LeadMetricCard("Duplicates", duplicateCount, Modifier.weight(1f), p.amber)
         }
-        OutlinedTextField(
+        TextField(
             value = query,
             onValueChange = { query = it },
             label = { Text("Search leads") },
@@ -448,7 +446,6 @@ private fun StartupSplashScreen(
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = p.surface1,
-            border = BorderStroke(1.dp, p.sky.copy(alpha = 0.45f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 360.dp)
@@ -462,8 +459,7 @@ private fun StartupSplashScreen(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(p.sky.copy(alpha = 0.14f))
-                        .border(1.dp, p.sky.copy(alpha = 0.5f), RoundedCornerShape(14.dp)),
+                        .background(p.sky.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -497,14 +493,14 @@ private fun StartupSplashScreen(
                 ) {
                     Text(
                         text = statusText,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = FontFamily.SansSerif,
                         fontSize = 11.sp,
                         color = p.sky,
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     Text(
                         text = "$pct%",
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = FontFamily.SansSerif,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = p.textPrimary
@@ -615,8 +611,7 @@ fun MainScreen(
                         previousDestination = selectedDestination
                         settingsSectionToOpen = 8
                         selectedDestination = MainDestination.SETTINGS
-                    },
-                    onRequestWipe = { showWipeDialog = true }
+                    }
                 )
 
                 val globalActive = state.isBusyOperation || state.isParsingFile || state.isCheckingValidity ||
@@ -661,6 +656,7 @@ fun MainScreen(
                         },
                         onBackupExport = { exportBackupLauncher.launch("midey_outreach_backup.json") },
                         onBackupRestore = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) },
+                        onRequestWipe = { showWipeDialog = true },
                         onClearInitialSection = { settingsSectionToOpen = null },
                         onDetailStateChanged = { settingsDetailOpen = it }
                     )

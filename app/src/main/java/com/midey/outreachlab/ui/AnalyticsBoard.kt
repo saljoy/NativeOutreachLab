@@ -1,6 +1,5 @@
 package com.midey.outreachlab.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -117,7 +116,7 @@ fun AnalyticsBoard(
                     onClick = { showResetDialog = true },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Text("reset", color = p.error, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                    Text("reset", color = p.error, fontFamily = FontFamily.SansSerif, fontSize = 11.sp)
                 }
                 Text(if (expanded) "▲" else "▼", color = p.textMuted, fontSize = 11.sp)
             }
@@ -149,19 +148,18 @@ fun AnalyticsBoard(
                             .width(76.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(bg)
-                            .border(1.dp, border, RoundedCornerShape(8.dp))
                             .padding(vertical = 6.dp, horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(stat.dayName, fontSize = 9.sp, color = p.textMuted, fontFamily = FontFamily.Monospace)
-                        Text(stat.dateLabel, fontSize = 9.sp, color = p.textMuted, fontFamily = FontFamily.Monospace)
+                        Text(stat.dayName, fontSize = 9.sp, color = p.textMuted, fontFamily = FontFamily.SansSerif)
+                        Text(stat.dateLabel, fontSize = 9.sp, color = p.textMuted, fontFamily = FontFamily.SansSerif)
                         Spacer(Modifier.height(2.dp))
                         Text(
                             stat.count.toString(),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (stat.isToday) p.sky else p.textPrimary,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = FontFamily.SansSerif
                         )
                     }
                 }
@@ -170,7 +168,7 @@ fun AnalyticsBoard(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Lifetime total: $lifetimeCount emails sent",
-                fontFamily = FontFamily.Monospace,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 11.sp,
                 color = p.textMuted
             )
@@ -262,13 +260,12 @@ private fun MetricTile(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .background(p.surface2)
-            .border(1.dp, p.borderSubtle, RoundedCornerShape(10.dp))
             .padding(vertical = 8.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = value.toString(),
-            fontFamily = FontFamily.Monospace,
+            fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.Bold,
             fontSize = 18.sp,
             color = accent
@@ -299,7 +296,6 @@ private fun AnalyticsChallengeDialog(
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = p.surface1,
-            border = BorderStroke(1.dp, p.borderStrong),
             modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp)
         ) {
             Column(
@@ -318,7 +314,7 @@ private fun AnalyticsChallengeDialog(
                     color = p.sky,
                     trackColor = p.surface2
                 )
-                OutlinedTextField(
+                TextField(
                     value = inputText,
                     onValueChange = { newVal ->
                         inputText = newVal
@@ -371,7 +367,6 @@ private fun EditAnalyticsDayDialog(
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = p.surface1,
-            border = BorderStroke(1.dp, p.borderStrong),
             modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp)
         ) {
             Column(
@@ -406,7 +401,7 @@ private fun EditAnalyticsDayDialog(
                         val v = (deltaText.toIntOrNull() ?: 1).coerceAtLeast(1)
                         deltaText = (v - 1).coerceAtLeast(1).toString()
                     })
-                    OutlinedTextField(
+                    TextField(
                         value = deltaText,
                         onValueChange = { deltaText = it.filter { c -> c.isDigit() } },
                         singleLine = true,

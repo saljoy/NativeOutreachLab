@@ -5,7 +5,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
@@ -25,8 +24,7 @@ fun StickyTopHeader(
     isDarkMode: Boolean,
     onToggleTheme: () -> Unit,
     onDoubleTapTitle: () -> Unit,
-    onOpenProfile: () -> Unit,
-    onRequestWipe: () -> Unit
+    onOpenProfile: () -> Unit
 ) {
     val p = LocalGlowPalette.current
     var overflowExpanded by remember { mutableStateOf(false) }
@@ -79,14 +77,6 @@ fun StickyTopHeader(
                             onClick = {
                                 overflowExpanded = false
                                 onToggleTheme()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Wipe local data", color = p.error) },
-                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = p.error) },
-                            onClick = {
-                                overflowExpanded = false
-                                onRequestWipe()
                             }
                         )
                     }

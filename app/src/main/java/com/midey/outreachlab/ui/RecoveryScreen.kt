@@ -1,6 +1,5 @@
 package com.midey.outreachlab.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -43,7 +42,6 @@ fun RecoveryScreen(
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = p.surface1,
-            border = BorderStroke(1.dp, p.error.copy(alpha = 0.6f)),
             modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp)
         ) {
             Column(
@@ -59,13 +57,12 @@ fun RecoveryScreen(
                 Surface(
                     color = p.surface2,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, p.borderSubtle),
                     modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
                 ) {
                     Column(modifier = Modifier.padding(10.dp).verticalScroll(rememberScrollState())) {
-                        Text(report.summary, fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.error)
+                        Text(report.summary, fontFamily = FontFamily.SansSerif, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.error)
                         Spacer(Modifier.height(6.dp))
-                        Text(report.stackTrace, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = p.textMuted)
+                        Text(report.stackTrace, fontFamily = FontFamily.SansSerif, fontSize = 10.sp, color = p.textMuted)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

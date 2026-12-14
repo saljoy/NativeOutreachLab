@@ -2,7 +2,6 @@ package com.midey.outreachlab.ui
 
 import android.annotation.SuppressLint
 import android.webkit.WebView
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -110,7 +109,7 @@ fun NextRowPreviewSection(
             ) {
                 Text(
                     text = if (nextRow.state == RowState.PROCESSED) "Resend · row #${nextRow.rowIndex}" else "Next up · row #${nextRow.rowIndex}",
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     color = p.textPrimary
@@ -144,7 +143,6 @@ fun NextRowPreviewSection(
                 Surface(
                     color = p.surface2,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, p.sky.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -157,7 +155,7 @@ fun NextRowPreviewSection(
                         ) {
                             Text(
                                 text = "Auto-BCC${if (state.autoBcc.queueEnabled) " · ${state.autoBcc.count} leads" else ""}",
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = FontFamily.SansSerif,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = p.sky,
@@ -187,7 +185,7 @@ fun NextRowPreviewSection(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("Count:", fontSize = 11.sp, color = p.textMuted)
                                     var bccStr by remember(state.autoBcc.count) { mutableStateOf(state.autoBcc.count.toString()) }
-                                    OutlinedTextField(
+                                    TextField(
                                         value = bccStr,
                                         onValueChange = {
                                             bccStr = it.filter { c -> c.isDigit() }
@@ -199,7 +197,7 @@ fun NextRowPreviewSection(
                                     )
                                     Text(
                                         text = if (bccAddrs.isEmpty()) "No pending BCC" else "BCC (${bccAddrs.size}): ${bccAddrs.take(2).joinToString(", ")}",
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = FontFamily.SansSerif,
                                         fontSize = 10.sp,
                                         color = p.textMuted,
                                         modifier = Modifier.weight(1f)
@@ -230,7 +228,6 @@ fun NextRowPreviewSection(
         if (limitBlocked) {
             Surface(
                 color = p.error.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, p.error),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
             ) {
@@ -238,7 +235,7 @@ fun NextRowPreviewSection(
                     text = "Batch limit reached (${state.sendLimit.sentInBatch} / ${state.sendLimit.limitCount}). Tap 'New batch' to resume sending.",
                     color = p.error,
                     fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = FontFamily.SansSerif,
                     modifier = Modifier.padding(8.dp)
                 )
             }
@@ -277,7 +274,7 @@ fun NextRowPreviewSection(
                 ) {
                     Text(
                         text = "Up next (${upcomingIndices.size})",
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = FontFamily.SansSerif,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = p.sky
@@ -304,7 +301,7 @@ fun NextRowPreviewSection(
                                 .padding(horizontal = 8.dp, vertical = 5.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("#${r.rowIndex}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.sky)
+                            Text("#${r.rowIndex}", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.sky)
                             Text(summary.ifBlank { r.data.values.firstOrNull().orEmpty() }, fontSize = 11.sp, color = p.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -379,7 +376,6 @@ fun DraggableFloatingSendOverlay(
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = p.surface1,
-            border = BorderStroke(1.dp, if (isDragUnlocked) p.amber else p.borderStrong),
             shadowElevation = if (isDragUnlocked) 12.dp else 8.dp,
             modifier = Modifier
                 .onSizeChanged {
@@ -402,7 +398,7 @@ fun DraggableFloatingSendOverlay(
                         color = p.amber
                     )
                     TextButton(onClick = onReset, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                        Text("Reset", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = p.textMuted)
+                        Text("Reset", fontSize = 10.sp, fontFamily = FontFamily.SansSerif, color = p.textMuted)
                     }
                 }
                 CompactOutlinedButton("Skip", enabled = !isSending, onClick = onSkip)
@@ -466,19 +462,18 @@ private fun NextRowPreviewBox(
     Surface(
         color = p.surface2,
         shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, p.borderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = "To: ${toAddr.ifBlank { "(missing)" }}",
-                fontFamily = FontFamily.Monospace,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 12.sp,
                 color = p.textPrimary
             )
             Text(
                 text = "Subject: $renderedSubject",
-                fontFamily = FontFamily.Monospace,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 12.sp,
                 color = p.amber,
                 fontWeight = FontWeight.SemiBold
@@ -491,7 +486,7 @@ private fun NextRowPreviewBox(
             ) {
                 Text(
                     text = "Preview (${previewZoom}%)",
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = FontFamily.SansSerif,
                     fontSize = 10.sp,
                     color = p.textMuted
                 )
@@ -561,7 +556,7 @@ private fun NextRowPreviewBox(
                 val scale = previewZoom / 100f
                 Text(
                     text = renderedBody,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = FontFamily.SansSerif,
                     fontSize = (12f * scale).sp,
                     color = p.textPrimary,
                     lineHeight = (17f * scale).sp

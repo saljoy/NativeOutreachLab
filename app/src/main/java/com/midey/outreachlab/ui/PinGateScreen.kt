@@ -1,6 +1,5 @@
 package com.midey.outreachlab.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,7 +54,6 @@ fun PinGateScreen(
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = p.surface1,
-            border = BorderStroke(1.dp, p.sky.copy(alpha = 0.45f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 380.dp)
@@ -71,8 +69,7 @@ fun PinGateScreen(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(p.sky.copy(alpha = 0.14f))
-                        .border(1.dp, p.sky.copy(alpha = 0.5f), RoundedCornerShape(14.dp)),
+                        .background(p.sky.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -112,7 +109,6 @@ fun PinGateScreen(
                                     .size(14.dp)
                                     .clip(CircleShape)
                                     .background(if (filled) p.sky else p.surface2)
-                                    .border(1.dp, if (filled) p.sky else p.borderStrong, CircleShape)
                             )
                         }
                     }
@@ -123,7 +119,7 @@ fun PinGateScreen(
                             text = errorMessage,
                             color = p.error,
                             fontSize = 12.sp,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = FontFamily.SansSerif
                         )
                     }
 
@@ -147,7 +143,6 @@ fun PinGateScreen(
                                         .size(56.dp)
                                         .clip(CircleShape)
                                         .background(p.surface2)
-                                        .border(1.dp, p.borderSubtle, CircleShape)
                                         .clickable {
                                             when (key) {
                                                 "C" -> {
@@ -179,7 +174,7 @@ fun PinGateScreen(
                                     Text(
                                         text = key,
                                         color = if (key == "C") p.amber else p.textPrimary,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = FontFamily.SansSerif,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 20.sp
                                     )
@@ -195,7 +190,7 @@ fun PinGateScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     TextButton(onClick = { forceShowPin = true }) {
-                        Text("Use Passcode Instead", color = p.sky, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                        Text("Use Passcode Instead", color = p.sky, fontFamily = FontFamily.SansSerif, fontSize = 12.sp)
                     }
                 }
 
@@ -204,7 +199,6 @@ fun PinGateScreen(
                     OutlinedButton(
                         onClick = onBiometricClick,
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, p.sky.copy(alpha = 0.6f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Default.Lock, contentDescription = null, tint = p.sky, modifier = Modifier.size(16.dp))

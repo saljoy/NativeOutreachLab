@@ -11,7 +11,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -250,11 +249,11 @@ fun HtmlCodeRichToolsBar(
                 ToolChip("<br />") { onCodeChange(wrapSelectionInCode(codeValue, "<br />", "", "")) }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = textColorHex, onValueChange = { textColorHex = it }, label = { Text("Text Hex", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f))
+                TextField(value = textColorHex, onValueChange = { textColorHex = it }, label = { Text("Text Hex", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f))
                 CompactOutlinedButton("Apply Color", onClick = { onCodeChange(wrapSelectionInCode(codeValue, "<span style=\"color:$textColorHex;\">", "</span>")) })
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = highlightHex, onValueChange = { highlightHex = it }, label = { Text("Bg Hex", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f))
+                TextField(value = highlightHex, onValueChange = { highlightHex = it }, label = { Text("Bg Hex", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f))
                 CompactOutlinedButton("Highlight", onClick = { onCodeChange(wrapSelectionInCode(codeValue, "<span style=\"background-color:$highlightHex;\">", "</span>")) })
             }
         }
@@ -265,7 +264,7 @@ fun HtmlCodeRichToolsBar(
             onDismissRequest = { showLinkDialog = false },
             containerColor = p.surface1,
             title = { Text("Insert Link", color = p.textPrimary) },
-            text = { OutlinedTextField(value = linkUrl, onValueChange = { linkUrl = it }, label = { Text("URL") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            text = { TextField(value = linkUrl, onValueChange = { linkUrl = it }, label = { Text("URL") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 CompactButton("Insert", onClick = {
                     onCodeChange(wrapSelectionInCode(codeValue, "<a href=\"$linkUrl\" style=\"color:#0EA5E9;\">", "</a>", "Click here"))
@@ -284,13 +283,12 @@ private fun ToolChip(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(7.dp))
             .background(p.surface1)
-            .border(1.dp, p.borderStrong, RoundedCornerShape(7.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 9.dp, vertical = 6.dp)
     ) {
         Text(
             text = label,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = FontFamily.SansSerif,
             fontSize = 11.sp,
             color = p.textPrimary,
             fontWeight = FontWeight.Medium
@@ -438,18 +436,13 @@ fun VisualHtmlEditorPanel(
                     if (hasUnsyncedEdits) p.amber.copy(alpha = 0.14f) else p.surface2,
                     RoundedCornerShape(8.dp)
                 )
-                .border(
-                    1.dp,
-                    if (hasUnsyncedEdits) p.amber else p.borderSubtle,
-                    RoundedCornerShape(8.dp)
-                )
                 .padding(horizontal = 10.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = if (hasUnsyncedEdits) "Unsynced edits — tap Sync to save" else "Manual Sync active · zero keystroke save lag",
-                fontFamily = FontFamily.Monospace,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 10.sp,
                 color = if (hasUnsyncedEdits) p.amber else p.textMuted,
                 modifier = Modifier.weight(1f)
@@ -457,7 +450,7 @@ fun VisualHtmlEditorPanel(
             if (hasUnsyncedEdits) {
                 Text(
                     text = "Sync",
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = FontFamily.SansSerif,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = p.amber,
@@ -477,111 +470,21 @@ fun VisualHtmlEditorPanel(
                 accent = p.sky
             ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ToolChip("Undo") { execCmd("undo") }
-                    ToolChip("Redo") { execCmd("redo") }
                     ToolChip("B") { execCmd("bold") }
                     ToolChip("I") { execCmd("italic") }
-                    ToolChip("U") { execCmd("underline") }
                     ToolChip("• List") { execCmd("insertUnorderedList") }
                     ToolChip("1. List") { execCmd("insertOrderedList") }
                     ToolChip("Link") { showLinkDialog = true }
-                    ToolChip("Unlink") { execCmd("unlink") }
+                    ToolChip("Image") { showImageDialog = true }
+                    ToolChip("Columns") { showMoreSheet = true }
                     ToolChip("More") { showMoreSheet = true }
-                }
-
-                OutlinedTextField(
-                    value = customColorHex,
-                    onValueChange = { customColorHex = it },
-                    label = { Text("Color Hex", fontSize = 11.sp) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ToolChip("Text") { execCmd("foreColor", customColorHex) }
-                    ToolChip("Hilite") { execCmd("hiliteColor", customColorHex) }
-                    ToolChip("Block Bg") { applyBlockStyle("backgroundColor", customColorHex) }
-                    ToolChip("+Save Color") { onSaveColor(customColorHex) }
-                }
-                if (savedColors.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        savedColors.forEach { hex ->
-                            val c = parseHexColorOrNull(hex) ?: p.sky
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(c)
-                                    .border(1.dp, p.borderStrong, CircleShape)
-                                    .clickable {
-                                        customColorHex = hex
-                                        execCmd("foreColor", hex)
-                                    }
-                            )
-                        }
-                    }
-                }
-
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ToolChip("LH Tight") { applyBlockStyle("lineHeight", "1.0") }
-                    ToolChip("LH Normal") { applyBlockStyle("lineHeight", "1.4") }
-                    ToolChip("LH Relax") { applyBlockStyle("lineHeight", "1.8") }
-                    ToolChip("Pad 0") { applyBlockStyle("padding", "0px") }
-                    ToolChip("Pad 8") { applyBlockStyle("padding", "8px") }
-                    ToolChip("Pad 16") { applyBlockStyle("padding", "16px") }
-                    ToolChip("Pad 24") { applyBlockStyle("padding", "24px") }
-                    ToolChip("Border Light") { applyBlockStyle("border", "1px solid #CBD5E1") }
-                    ToolChip("Border Dark") { applyBlockStyle("border", "1px solid #1E293B") }
-                    ToolChip("Border Accent") { applyBlockStyle("border", "1px solid #0EA5E9") }
-                    ToolChip("No Border") { applyBlockStyle("border", "none") }
-                    ToolChip("Rad 0") { applyBlockStyle("borderRadius", "0px") }
-                    ToolChip("Rad 8") { applyBlockStyle("borderRadius", "8px") }
-                    ToolChip("Rad 16") { applyBlockStyle("borderRadius", "16px") }
-                    ToolChip("Image URL") { showImageDialog = true }
-                    ToolChip("Upload Img") { imagePicker.launch("image/*") }
-                    ToolChip("Img 50%") { webViewRef?.evaluateJavascript("resizeSelectedImg('50%');", null) }
-                    ToolChip("Img 100%") { webViewRef?.evaluateJavascript("resizeSelectedImg('100%');", null) }
-                    ToolChip("CTA Btn") { showCtaDialog = true }
-                    ToolChip("Table") { showTableDialog = true }
-                    ToolChip("+Row") { webViewRef?.evaluateJavascript("editTable('addRow');", null) }
-                    ToolChip("-Row") { webViewRef?.evaluateJavascript("editTable('delRow');", null) }
-                    ToolChip("+Col") { webViewRef?.evaluateJavascript("editTable('addCol');", null) }
-                    ToolChip("-Col") { webViewRef?.evaluateJavascript("editTable('delCol');", null) }
-                    ToolChip("Blocks") { showBlockDialog = true }
-                    ToolChip("A11y Check") {
-                        val wv = webViewRef
-                        if (wv != null) {
-                            wv.evaluateJavascript("ed.innerHTML") { raw ->
-                                val currentHtml = runCatching {
-                                    if (raw == null || raw == "null") htmlValue else JSONObject("{\"v\":$raw}").getString("v")
-                                }.getOrDefault(htmlValue)
-                                val issues = runA11yDiagnostics(currentHtml)
-                                diagnosticOutput = if (issues.isEmpty()) "A11y check passed — no issues found." else issues.joinToString("\n• ", prefix = "A11y issues:\n• ")
-                            }
-                        } else {
-                            val issues = runA11yDiagnostics(htmlValue)
-                            diagnosticOutput = if (issues.isEmpty()) "A11y check passed — no issues found." else issues.joinToString("\n• ", prefix = "A11y issues:\n• ")
-                        }
-                    }
-                    ToolChip("Email Check") {
-                        val wv = webViewRef
-                        if (wv != null) {
-                            wv.evaluateJavascript("ed.innerHTML") { raw ->
-                                val currentHtml = runCatching {
-                                    if (raw == null || raw == "null") htmlValue else JSONObject("{\"v\":$raw}").getString("v")
-                                }.getOrDefault(htmlValue)
-                                val issues = runEmailHtmlDiagnostics(currentHtml)
-                                diagnosticOutput = if (issues.isEmpty()) "Email HTML check passed." else issues.joinToString("\n• ", prefix = "Email compatibility notes:\n• ")
-                            }
-                        } else {
-                            val issues = runEmailHtmlDiagnostics(htmlValue)
-                            diagnosticOutput = if (issues.isEmpty()) "Email HTML check passed." else issues.joinToString("\n• ", prefix = "Email compatibility notes:\n• ")
-                        }
-                    }
                 }
             }
         }
@@ -590,7 +493,6 @@ fun VisualHtmlEditorPanel(
         if (diagnosticOutput != null) {
             Surface(
                 color = p.amber.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, p.amber.copy(alpha = 0.5f)),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -601,7 +503,7 @@ fun VisualHtmlEditorPanel(
                 ) {
                     Text(
                         text = diagnosticOutput!!,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = FontFamily.SansSerif,
                         fontSize = 11.sp,
                         color = p.textPrimary,
                         modifier = Modifier.weight(1f)
@@ -617,7 +519,6 @@ fun VisualHtmlEditorPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color(0xFFE2E8F0), RoundedCornerShape(10.dp))
-                .border(1.dp, p.borderStrong, RoundedCornerShape(10.dp))
                 .padding(2.dp),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -713,16 +614,65 @@ fun VisualHtmlEditorPanel(
                     fontWeight = FontWeight.Bold,
                     color = p.textPrimary
                 )
+                TextField(
+                    value = customColorHex,
+                    onValueChange = { customColorHex = it },
+                    label = { Text("Color Hex") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (savedColors.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        savedColors.forEach { hex ->
+                            val c = parseHexColorOrNull(hex) ?: p.sky
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(c)
+                                    .clickable {
+                                        customColorHex = hex
+                                        execCmd("foreColor", hex)
+                                    }
+                            )
+                        }
+                    }
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ToolChip("Text") { execCmd("foreColor", customColorHex) }
+                    ToolChip("Hilite") { execCmd("hiliteColor", customColorHex) }
+                    ToolChip("Block Bg") { applyBlockStyle("backgroundColor", customColorHex) }
+                    ToolChip("+Save Color") { onSaveColor(customColorHex) }
+                    ToolChip("LH Tight") { applyBlockStyle("lineHeight", "1.0") }
+                    ToolChip("LH Normal") { applyBlockStyle("lineHeight", "1.4") }
+                    ToolChip("LH Relax") { applyBlockStyle("lineHeight", "1.8") }
+                    ToolChip("Pad 0") { applyBlockStyle("padding", "0px") }
                     ToolChip("Pad 8") { applyBlockStyle("padding", "8px") }
                     ToolChip("Pad 16") { applyBlockStyle("padding", "16px") }
+                    ToolChip("Pad 24") { applyBlockStyle("padding", "24px") }
                     ToolChip("Border Light") { applyBlockStyle("border", "1px solid #CBD5E1") }
+                    ToolChip("Border Dark") { applyBlockStyle("border", "1px solid #1E293B") }
+                    ToolChip("Border Accent") { applyBlockStyle("border", "1px solid #0EA5E9") }
                     ToolChip("No Border") { applyBlockStyle("border", "none") }
+                    ToolChip("Rad 0") { applyBlockStyle("borderRadius", "0px") }
                     ToolChip("Rad 8") { applyBlockStyle("borderRadius", "8px") }
                     ToolChip("Rad 16") { applyBlockStyle("borderRadius", "16px") }
                     ToolChip("Image URL") { showImageDialog = true }
                     ToolChip("Upload Img") { imagePicker.launch("image/*") }
+                    ToolChip("Img 50%") { webViewRef?.evaluateJavascript("resizeSelectedImg('50%');", null) }
+                    ToolChip("Img 100%") { webViewRef?.evaluateJavascript("resizeSelectedImg('100%');", null) }
+                    ToolChip("CTA Btn") { showCtaDialog = true }
                     ToolChip("Table") { showTableDialog = true }
+                    ToolChip("+Row") { webViewRef?.evaluateJavascript("editTable('addRow');", null) }
+                    ToolChip("-Row") { webViewRef?.evaluateJavascript("editTable('delRow');", null) }
+                    ToolChip("+Col") { webViewRef?.evaluateJavascript("editTable('addCol');", null) }
+                    ToolChip("-Col") { webViewRef?.evaluateJavascript("editTable('delCol');", null) }
+                    ToolChip("Blocks") { showBlockDialog = true }
                     ToolChip("P") { execCmd("formatBlock", "p") }
                     ToolChip("H1") { execCmd("formatBlock", "h1") }
                     ToolChip("H2") { execCmd("formatBlock", "h2") }
@@ -749,6 +699,36 @@ fun VisualHtmlEditorPanel(
                     listOf("12px" to "2", "14px" to "3", "16px" to "3", "18px" to "4", "24px" to "5", "32px" to "6").forEach { (lbl, sz) ->
                         ToolChip(lbl) { execCmd("fontSize", sz) }
                     }
+                    ToolChip("A11y Check") {
+                        val wv = webViewRef
+                        if (wv != null) {
+                            wv.evaluateJavascript("ed.innerHTML") { raw ->
+                                val currentHtml = runCatching {
+                                    if (raw == null || raw == "null") htmlValue else JSONObject("{\"v\":$raw}").getString("v")
+                                }.getOrDefault(htmlValue)
+                                val issues = runA11yDiagnostics(currentHtml)
+                                diagnosticOutput = if (issues.isEmpty()) "A11y check passed — no issues found." else issues.joinToString("\n• ", prefix = "A11y issues:\n• ")
+                            }
+                        } else {
+                            val issues = runA11yDiagnostics(htmlValue)
+                            diagnosticOutput = if (issues.isEmpty()) "A11y check passed — no issues found." else issues.joinToString("\n• ", prefix = "A11y issues:\n• ")
+                        }
+                    }
+                    ToolChip("Email Check") {
+                        val wv = webViewRef
+                        if (wv != null) {
+                            wv.evaluateJavascript("ed.innerHTML") { raw ->
+                                val currentHtml = runCatching {
+                                    if (raw == null || raw == "null") htmlValue else JSONObject("{\"v\":$raw}").getString("v")
+                                }.getOrDefault(htmlValue)
+                                val issues = runEmailHtmlDiagnostics(currentHtml)
+                                diagnosticOutput = if (issues.isEmpty()) "Email HTML check passed." else issues.joinToString("\n• ", prefix = "Email compatibility notes:\n• ")
+                            }
+                        } else {
+                            val issues = runEmailHtmlDiagnostics(htmlValue)
+                            diagnosticOutput = if (issues.isEmpty()) "Email HTML check passed." else issues.joinToString("\n• ", prefix = "Email compatibility notes:\n• ")
+                        }
+                    }
                 }
             }
         }
@@ -766,7 +746,6 @@ fun VisualHtmlEditorPanel(
             Surface(
                 color = p.surface1,
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, p.borderStrong),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(10.dp)
@@ -782,7 +761,7 @@ fun VisualHtmlEditorPanel(
                             Text("Visual Editor", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.textPrimary)
                             Text(
                                 text = if (modalDirty) "Unsynced changes — tap Sync to save" else "Isolated mode · fast keyboard",
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = FontFamily.SansSerif,
                                 fontSize = 10.sp,
                                 color = if (modalDirty) p.amber else p.textMuted
                             )
@@ -801,7 +780,6 @@ fun VisualHtmlEditorPanel(
                             .weight(1f)
                             .fillMaxWidth()
                             .background(Color.White, RoundedCornerShape(10.dp))
-                            .border(1.dp, p.borderStrong, RoundedCornerShape(10.dp))
                             .padding(2.dp)
                     ) {
                         key(modalCrashKey) {
@@ -870,7 +848,7 @@ fun VisualHtmlEditorPanel(
             onDismissRequest = { showLinkDialog = false },
             containerColor = p.surface1,
             title = { Text("Insert Link", color = p.textPrimary) },
-            text = { OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("URL") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            text = { TextField(value = url, onValueChange = { url = it }, label = { Text("URL") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
             confirmButton = { CompactButton("Apply", onClick = { execCmd("createLink", url); showLinkDialog = false }) },
             dismissButton = { TextButton(onClick = { showLinkDialog = false }) { Text("Cancel") } }
         )
@@ -885,8 +863,8 @@ fun VisualHtmlEditorPanel(
             title = { Text("Insert Image", color = p.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = imgUrl, onValueChange = { imgUrl = it }, label = { Text("Image URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = altText, onValueChange = { altText = it }, label = { Text("Alt Text") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    TextField(value = imgUrl, onValueChange = { imgUrl = it }, label = { Text("Image URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    TextField(value = altText, onValueChange = { altText = it }, label = { Text("Alt Text") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -908,8 +886,8 @@ fun VisualHtmlEditorPanel(
             title = { Text("Email CTA Button", color = p.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = btnLabel, onValueChange = { btnLabel = it }, label = { Text("Button Label") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = btnUrl, onValueChange = { btnUrl = it }, label = { Text("Target URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    TextField(value = btnLabel, onValueChange = { btnLabel = it }, label = { Text("Button Label") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    TextField(value = btnUrl, onValueChange = { btnUrl = it }, label = { Text("Target URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -932,8 +910,8 @@ fun VisualHtmlEditorPanel(
             title = { Text("Insert Table (1–10)", color = p.textPrimary) },
             text = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = rowsStr, onValueChange = { rowsStr = it.filter { c -> c.isDigit() } }, label = { Text("Rows") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = colsStr, onValueChange = { colsStr = it.filter { c -> c.isDigit() } }, label = { Text("Cols") }, singleLine = true, modifier = Modifier.weight(1f))
+                    TextField(value = rowsStr, onValueChange = { rowsStr = it.filter { c -> c.isDigit() } }, label = { Text("Rows") }, singleLine = true, modifier = Modifier.weight(1f))
+                    TextField(value = colsStr, onValueChange = { colsStr = it.filter { c -> c.isDigit() } }, label = { Text("Cols") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
             },
             confirmButton = {
@@ -984,7 +962,7 @@ fun VisualHtmlEditorPanel(
                     }
                     Divider()
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(value = newBlockName, onValueChange = { newBlockName = it }, label = { Text("Save block name") }, singleLine = true, modifier = Modifier.weight(1f))
+                        TextField(value = newBlockName, onValueChange = { newBlockName = it }, label = { Text("Save block name") }, singleLine = true, modifier = Modifier.weight(1f))
                         CompactButton("Save", onClick = { onSaveBlock(newBlockName, htmlValue); newBlockName = "" })
                     }
                     savedBlocks.forEach { blk ->

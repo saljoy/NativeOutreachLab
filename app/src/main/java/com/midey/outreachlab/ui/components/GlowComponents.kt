@@ -12,7 +12,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +39,12 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -178,7 +183,6 @@ fun GlowCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalGlowPalette.current
-    val borderCol = glowColor?.copy(alpha = 0.20f) ?: p.borderSubtle
     val shadowModifier = if (glowColor != null) {
         Modifier.shadow(
             elevation = 4.dp,
@@ -188,14 +192,13 @@ fun GlowCard(
         )
     } else Modifier
 
-    Surface(
+    Card(
         modifier = modifier
             .fillMaxWidth()
             .then(shadowModifier)
             .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
         shape = RoundedCornerShape(cornerRadius),
-        color = containerColor ?: p.surface1,
-        border = if (borderCol == Color.Transparent) null else BorderStroke(1.dp, borderCol)
+        colors = CardDefaults.cardColors(containerColor = containerColor ?: MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -208,23 +211,23 @@ fun MonoBadge(
     modifier: Modifier = Modifier,
     filled: Boolean = false
 ) {
-    val bg = if (filled) color else color.copy(alpha = 0.13f)
-    val fg = if (filled) color.contrastTextColor() else color
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(bg)
-            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 7.dp, vertical = 3.dp)
-    ) {
-        Text(
-            text = text,
-            color = fg,
-            fontSize = 10.sp,
-            fontFamily = FontFamily.SansSerif,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
+    AssistChip(
+        onClick = {},
+        label = {
+            Text(
+                text = text,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        },
+        modifier = modifier,
+        enabled = false,
+        colors = AssistChipDefaults.assistChipColors(
+            disabledContainerColor = if (filled) color else color.copy(alpha = 0.13f),
+            disabledLabelColor = if (filled) color.contrastTextColor() else color
+        ),
+        border = null
+    )
 }
 
 @Composable
@@ -237,27 +240,26 @@ fun FilterPillButton(
 ) {
     val p = LocalGlowPalette.current
     val activeCol = accent ?: p.sky
-    val bg = if (selected) activeCol.copy(alpha = 0.16f) else p.surface2
-    val border = if (selected) activeCol.copy(alpha = 0.45f) else Color.Transparent
-    val fg = if (selected) activeCol else p.textMuted
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(bg)
-            .then(if (border == Color.Transparent) Modifier else Modifier.border(1.dp, border, RoundedCornerShape(50)))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            color = fg,
-            fontSize = 11.sp,
-            fontFamily = FontFamily.SansSerif,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            textAlign = TextAlign.Center
-        )
-    }
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                textAlign = TextAlign.Center
+            )
+        },
+        modifier = modifier,
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = activeCol.copy(alpha = 0.16f),
+            selectedLabelColor = activeCol,
+            containerColor = p.surface2,
+            labelColor = p.textMuted
+        ),
+        border = null
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -513,7 +515,6 @@ fun ToastHostBanner(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = p.surface1,
-                border = BorderStroke(1.dp, accent),
                 shadowElevation = 10.dp,
                 modifier = Modifier
                     .padding(horizontal = 16.dp, vertical = 10.dp)

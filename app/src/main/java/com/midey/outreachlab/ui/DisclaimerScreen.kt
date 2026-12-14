@@ -1,6 +1,5 @@
 package com.midey.outreachlab.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,7 +41,6 @@ fun DisclaimerScreen(
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = p.surface1,
-            border = BorderStroke(1.dp, p.amber.copy(alpha = 0.55f)),
             modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp)
         ) {
             Column(
@@ -54,22 +52,20 @@ fun DisclaimerScreen(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(p.amber.copy(alpha = 0.14f))
-                            .border(1.dp, p.amber.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
+                            .background(p.amber.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Default.Warning, contentDescription = null, tint = p.amber)
                     }
                     Column {
                         Text("Welcome to Outreach Lab", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                        Text("Important Disclaimer & User Responsibility", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.amber)
+                        Text("Important Disclaimer & User Responsibility", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.amber)
                     }
                 }
 
                 Surface(
                     color = p.surface2,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, p.borderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

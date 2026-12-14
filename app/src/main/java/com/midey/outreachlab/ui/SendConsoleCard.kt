@@ -3,7 +3,6 @@ package com.midey.outreachlab.ui
 import android.annotation.SuppressLint
 import android.view.MotionEvent
 import android.webkit.WebView
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,95 +58,65 @@ fun SendConsoleCard(
     flattener: HtmlClipboardFlattener
 ) {
     val p = LocalGlowPalette.current
-    var consoleExpanded by rememberSaveable { mutableStateOf(true) }
     var editorMode by rememberSaveable { mutableStateOf("Edit") }
     var previewWidth by rememberSaveable { mutableIntStateOf(375) }
 
-    val camp = state.activeCampaign
     val layout = state.layout
 
-    GlowCard(glowColor = if (state.aiPanelOpen) p.amber.copy(alpha = 0.45f) else p.sky.copy(alpha = 0.25f)) {
-        // Send Console Header (single tap collapses/expands, double tap toggles AI Outreach Panel)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(
-                    onClick = { consoleExpanded = !consoleExpanded },
+                    onClick = {},
                     onDoubleClick = { vm.toggleAiOutreachPanel() }
                 )
-                .padding(vertical = 2.dp),
+                .padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FlowRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "Send console",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = p.textPrimary
-                )
-                MonoBadge(camp.name, p.sky)
-                MonoBadge(if (state.htmlMode) "HTML" else "PLAIN", if (state.htmlMode) p.sky else p.textMuted)
-                if (state.aiPanelOpen) {
-                    MonoBadge("AI MODE", p.amber)
-                }
-            }
-            Icon(
-                imageVector = if (consoleExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = "Toggle Send Console",
-                tint = p.textMuted
+            Text(
+                text = "Campaign progress",
+                style = MaterialTheme.typography.labelMedium,
+                color = p.textMuted
+            )
+            Text(
+                text = "${state.totalProcessedCount} / ${state.allRows.size}",
+                style = MaterialTheme.typography.labelMedium,
+                color = p.textPrimary
+            )
+        }
+        GlowProgressBar(
+            progress = if (state.allRows.isEmpty()) 0f else state.totalProcessedCount.toFloat() / state.allRows.size,
+            height = 5.dp,
+            color = p.sky,
+            trackColor = p.surface2
+        )
+
+        if (layout.showBlockSubjectBody) {
+            ComposerBlock(
+                vm = vm,
+                state = state,
+                editorMode = editorMode,
+                previewWidth = previewWidth,
+                onEditorModeChange = { editorMode = it },
+                onPreviewWidthChange = { previewWidth = it }
             )
         }
 
-        if (consoleExpanded) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Campaign progress", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-                Text(
-                    text = "${state.totalProcessedCount} / ${state.allRows.size}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = p.textPrimary
-                )
-            }
-            GlowProgressBar(
-                progress = if (state.allRows.isEmpty()) 0f else state.totalProcessedCount.toFloat() / state.allRows.size,
-                height = 5.dp,
-                color = p.sky,
-                trackColor = p.surface2
+        if (state.htmlMode && layout.showLiveHtmlPreview && editorMode == "Preview") {
+            LiveHtmlPreviewBlock(
+                vm = vm,
+                state = state,
+                flattener = flattener,
+                previewWidth = previewWidth
             )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-
-                if (layout.showBlockSubjectBody) {
-                    ComposerBlock(
-                        vm = vm,
-                        state = state,
-                        editorMode = editorMode,
-                        previewWidth = previewWidth,
-                        onEditorModeChange = { editorMode = it },
-                        onPreviewWidthChange = { previewWidth = it }
-                    )
-                }
-
-                if (state.htmlMode && layout.showLiveHtmlPreview && editorMode == "Preview") {
-                    LiveHtmlPreviewBlock(
-                        vm = vm,
-                        state = state,
-                        flattener = flattener,
-                        previewWidth = previewWidth
-                    )
-                }
-
-                MailtoLengthIndicator(vm = vm, state = state)
-            }
         }
+
+        MailtoLengthIndicator(vm = vm, state = state)
     }
 }
 
@@ -162,7 +131,6 @@ internal fun UseHtmlTemplateToggle(
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(p.surface2)
-            .border(1.dp, p.borderSubtle, RoundedCornerShape(10.dp))
             .clickable { onToggle(!htmlMode) }
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -172,7 +140,7 @@ internal fun UseHtmlTemplateToggle(
             Text("Use HTML template", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.textPrimary)
             Text(
                 text = if (htmlMode) "Rich HTML mode (clipboard + mailto)" else "Plain-Text mode",
-                fontFamily = FontFamily.Monospace,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 10.sp,
                 color = p.textMuted
             )
@@ -193,7 +161,7 @@ internal fun SendLimitContent(vm: OutreachViewModel, state: WorkspaceUiState) {
             Switch(checked = sl.enabled, onCheckedChange = { vm.updateSendLimit(sl.copy(enabled = it)) })
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            TextField(
                 value = limitInput,
                 onValueChange = {
                     limitInput = it.filter { c -> c.isDigit() }
@@ -215,7 +183,7 @@ internal fun SendLimitContent(vm: OutreachViewModel, state: WorkspaceUiState) {
             Text("Stop sending at limit", fontSize = 12.sp, color = p.textPrimary, modifier = Modifier.weight(1f))
             Switch(checked = sl.stopAtLimit, onCheckedChange = { vm.updateSendLimit(sl.copy(stopAtLimit = it)) })
         }
-        Text("This batch: ${sl.sentInBatch} / ${sl.limitCount} sent", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textMuted)
+        Text("This batch: ${sl.sentInBatch} / ${sl.limitCount} sent", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.textMuted)
         GlowProgressBar(
             progress = if (sl.limitCount > 0) (sl.sentInBatch.toFloat() / sl.limitCount).coerceIn(0f, 1f) else 0f,
             height = 6.dp,
@@ -238,7 +206,6 @@ internal fun CampaignSwitcherBar(vm: OutreachViewModel, state: WorkspaceUiState)
     Surface(
         color = p.surface2,
         shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, p.borderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -314,7 +281,7 @@ internal fun CampaignSwitcherBar(vm: OutreachViewModel, state: WorkspaceUiState)
             onDismissRequest = { showNewDialog = false },
             containerColor = p.surface1,
             title = { Text("New Campaign", color = p.textPrimary) },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Campaign Name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            text = { TextField(value = name, onValueChange = { name = it }, label = { Text("Campaign Name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
             confirmButton = { CompactButton("Create", onClick = { vm.createCampaign(name); showNewDialog = false }) },
             dismissButton = { TextButton(onClick = { showNewDialog = false }) { Text("Cancel") } }
         )
@@ -326,7 +293,7 @@ internal fun CampaignSwitcherBar(vm: OutreachViewModel, state: WorkspaceUiState)
             onDismissRequest = { showRenameDialog = false },
             containerColor = p.surface1,
             title = { Text("Rename Campaign", color = p.textPrimary) },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            text = { TextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
             confirmButton = { CompactButton("Save", onClick = { vm.renameActiveCampaign(name); showRenameDialog = false }) },
             dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") } }
         )
@@ -369,7 +336,7 @@ internal fun LeadLookupContent(state: WorkspaceUiState, onToast: (String) -> Uni
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedTextField(
+            TextField(
                 value = query,
                 onValueChange = { query = it },
                 label = { Text("Search any CSV cell…") },
@@ -382,13 +349,12 @@ internal fun LeadLookupContent(state: WorkspaceUiState, onToast: (String) -> Uni
             )
         }
         if (matches.isNotEmpty()) {
-            Text("${matches.size} match(es)", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = p.textMuted)
+            Text("${matches.size} match(es)", fontFamily = FontFamily.SansSerif, fontSize = 10.sp, color = p.textMuted)
         }
         matches.forEach { row ->
             Surface(
                 color = p.surface1,
                 shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, p.borderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -397,7 +363,7 @@ internal fun LeadLookupContent(state: WorkspaceUiState, onToast: (String) -> Uni
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Row #${row.rowIndex}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.sky)
+                        Text("Row #${row.rowIndex}", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.sky)
                         TextButton(
                             onClick = {
                                 val details = row.data.entries
@@ -456,7 +422,6 @@ internal fun ActiveTemplateRotationBlock(vm: OutreachViewModel, state: Workspace
     Surface(
         color = p.surface2,
         shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, p.borderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -513,7 +478,7 @@ internal fun ActiveTemplateRotationBlock(vm: OutreachViewModel, state: Workspace
                 val nextT = state.templates[slotIdx]
                 Text(
                     text = "Next send → ${nextT.name} (slot #${slotIdx + 1}/${state.templates.size})",
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = FontFamily.SansSerif,
                     fontSize = 11.sp,
                     color = p.sky
                 )
@@ -559,9 +524,9 @@ internal fun SpamLinkHealthContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
-                                Text("Trigger (${m.source}): \"${m.term}\"", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.amber)
+                                Text("Trigger (${m.source}): \"${m.term}\"", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.amber)
                                 if (sug != null) {
-                                    Text("Suggestion: ${m.term} → $sug", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.success)
+                                    Text("Suggestion: ${m.term} → $sug", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.success)
                                 }
                             }
                             if (sug != null) {
@@ -611,7 +576,7 @@ internal fun SpamLinkHealthContent(
             if (state.spamAiLoading) {
                 Text(
                     text = state.spamAiActionLabel.ifBlank { "Running AI check…" },
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = FontFamily.SansSerif,
                     fontSize = 10.sp,
                     color = p.sky
                 )
@@ -624,7 +589,6 @@ internal fun SpamLinkHealthContent(
                 Surface(
                     color = p.surface1,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, p.sky),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -651,12 +615,11 @@ internal fun SpamLinkHealthContent(
                 Surface(
                     color = p.surface1,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, p.borderStrong),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = state.spamCheckAiResult,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = FontFamily.SansSerif,
                         fontSize = 11.sp,
                         color = p.textPrimary,
                         modifier = Modifier.padding(10.dp)
@@ -681,7 +644,7 @@ private fun MailtoLengthIndicator(
         ) {
             Text(
                 text = "html mode · body sent via clipboard",
-                fontFamily = FontFamily.Monospace,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 11.sp,
                 color = p.textMuted
             )
@@ -724,7 +687,7 @@ private fun MailtoLengthIndicator(
     ) {
         Text(
             text = "mailto length: $mailtoLen chars",
-            fontFamily = FontFamily.Monospace,
+            fontFamily = FontFamily.SansSerif,
             fontSize = 11.sp,
             color = if (mailtoLen > 2000) p.amber else p.textMuted
         )
@@ -807,7 +770,6 @@ private fun ComposerBlock(
         if (state.isDraftUnsynced) {
             Surface(
                 color = p.amber.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, p.amber),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -897,7 +859,7 @@ private fun ComposerBlock(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 state.normalSignatures.forEachIndexed { idx, sig ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(
+                        TextField(
                             value = sig,
                             onValueChange = { txt ->
                                 val list = state.normalSignatures.toMutableList()
@@ -981,7 +943,7 @@ private fun SubjectFieldBox(
     if (isLoading) {
         Text(
             text = "Generating spintax with $activeProviderLabel…",
-            fontFamily = FontFamily.Monospace,
+            fontFamily = FontFamily.SansSerif,
             fontSize = 10.sp,
             color = p.sky
         )
@@ -1029,7 +991,7 @@ private fun PlainBodyEditorBox(
     if (isLoading) {
         Text(
             text = "Generating spintax with $activeProviderLabel…",
-            fontFamily = FontFamily.Monospace,
+            fontFamily = FontFamily.SansSerif,
             fontSize = 10.sp,
             color = p.sky
         )
@@ -1056,7 +1018,7 @@ private fun HtmlEditorContainer(
             onValueChange = { vm.onHtmlCodeChange(it) },
             label = { Text("HTML Source") },
             minLines = 7,
-            textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
+            textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.SansSerif, fontSize = 12.sp),
             shape = RoundedCornerShape(12.dp),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = p.surface2,
@@ -1082,7 +1044,7 @@ private fun HtmlEditorContainer(
         if (isHtmlSpintaxLoading) {
             Text(
                 text = "Generating spintax with ${state.activeProvider.label}…",
-                fontFamily = FontFamily.Monospace,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 10.sp,
                 color = p.sky
             )
@@ -1131,7 +1093,6 @@ private fun UnknownTokensBanner(
     if (unknowns.isNotEmpty()) {
         Surface(
             color = p.amber.copy(alpha = 0.12f),
-            border = BorderStroke(1.dp, p.amber.copy(alpha = 0.5f)),
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1140,7 +1101,7 @@ private fun UnknownTokensBanner(
             }
             Text(
                 text = "Unknown tokens render blank: $msg",
-                fontFamily = FontFamily.Monospace,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 11.sp,
                 color = p.amber,
                 modifier = Modifier.padding(8.dp)
@@ -1156,11 +1117,10 @@ private fun TokenChip(token: String, sample: String, accent: Color, onClick: () 
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(accent.copy(alpha = 0.11f))
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 9.dp, vertical = 5.dp)
     ) {
-        Text(token, fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = accent)
+        Text(token, fontFamily = FontFamily.SansSerif, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = accent)
         if (sample.isNotBlank()) {
             Text(sample, fontSize = 10.sp, color = p.textMuted, maxLines = 1)
         }
@@ -1263,8 +1223,7 @@ private fun LiveHtmlPreviewBlock(
                     .fillMaxWidth()
                     .height(300.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White)
-                    .border(1.dp, p.borderStrong, RoundedCornerShape(10.dp)),
+                    .background(Color.White),
                 contentAlignment = Alignment.TopCenter
             ) {
                 val widthMod = if (mobileMode) Modifier.width(previewWidth.dp) else Modifier.fillMaxWidth()
@@ -1340,7 +1299,7 @@ internal fun TestSandboxContent(vm: OutreachViewModel, state: WorkspaceUiState) 
             }
         }
 
-        OutlinedTextField(
+        TextField(
             value = state.testRecipientText,
             onValueChange = { vm.updateTestRecipients(it, autoFormatOnPaste = true) },
             label = { Text("Test Recipients (${recipients.size} valid)") },
@@ -1353,7 +1312,7 @@ internal fun TestSandboxContent(vm: OutreachViewModel, state: WorkspaceUiState) 
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            TextField(
                 value = state.testSampleRowId.toString(),
                 onValueChange = { v -> vm.setTestSampleRowId(v.filter { it.isDigit() }.toIntOrNull() ?: 0) },
                 label = { Text("Sample Row #") },
@@ -1389,7 +1348,7 @@ internal fun TestSandboxContent(vm: OutreachViewModel, state: WorkspaceUiState) 
         if (state.isPreparingSend) {
             Text(
                 text = if (state.htmlMode) "Flattening HTML & preparing email…" else "Opening email app…",
-                fontFamily = FontFamily.Monospace,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 10.sp,
                 color = p.sky
             )
@@ -1413,7 +1372,7 @@ internal fun TestSandboxContent(vm: OutreachViewModel, state: WorkspaceUiState) 
             }
         }
 
-        Text("Subject preview: $subjPreview", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textMuted)
+        Text("Subject preview: $subjPreview", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.textMuted)
     }
 }
 
@@ -1449,7 +1408,7 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
             // Separate, uncrowded rows for Jump & Start
             var jumpTxt by remember(state.jumpToRow) { mutableStateOf(state.jumpToRow?.toString() ?: "") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
+                TextField(
                     value = jumpTxt,
                     onValueChange = {
                         jumpTxt = it.filter { c -> c.isDigit() }
@@ -1465,7 +1424,7 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
 
             var startTxt by remember(state.startFromRow) { mutableStateOf(state.startFromRow?.toString() ?: "") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
+                TextField(
                     value = startTxt,
                     onValueChange = {
                         startTxt = it.filter { c -> c.isDigit() }
@@ -1567,7 +1526,7 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
             )
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
+                TextField(
                     value = presetNameInput,
                     onValueChange = { presetNameInput = it },
                     label = { Text("Save filter preset") },
@@ -1590,7 +1549,7 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
 
     if (state.allRows.isNotEmpty() && state.queueViewFilter != QueueViewFilter.PROCESSED) {
         Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
+        TextField(
             value = searchEmailQuery,
             onValueChange = {
                 searchEmailQuery = it
@@ -1670,7 +1629,7 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
 
     if (state.queueViewFilter == QueueViewFilter.PROCESSED) {
         Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
+        TextField(
             value = processedSearch,
             onValueChange = { processedSearch = it },
             label = { Text("Search processed by email, row #, or any field…") },
@@ -1748,7 +1707,6 @@ private fun FilterRuleRow(
     Surface(
         color = p.surface1,
         shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, p.borderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1809,7 +1767,7 @@ private fun FilterRuleRow(
                         commons.numericStats?.let { st ->
                             Text(
                                 text = "Min ${st.min} · Median ${st.median} · Max ${st.max} (${st.count} rows)",
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = FontFamily.SansSerif,
                                 fontSize = 10.sp,
                                 color = p.textMuted
                             )
@@ -1864,7 +1822,7 @@ private fun FilterRuleRow(
                 }
             }
             if (rule.matchType != MatchType.IS_EMPTY && rule.matchType != MatchType.IS_NOT_EMPTY) {
-                OutlinedTextField(
+                TextField(
                     value = rule.value,
                     onValueChange = { onUpdate(rule.copy(value = it, values = emptyList())) },
                     label = { Text("Filter value") },
@@ -1872,7 +1830,7 @@ private fun FilterRuleRow(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            OutlinedTextField(
+            TextField(
                 value = rule.tagReplacement,
                 onValueChange = { onUpdate(rule.copy(tagReplacement = it)) },
                 label = { Text("Rewrite {${rule.header}} tag as:") },

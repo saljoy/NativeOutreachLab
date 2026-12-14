@@ -28,7 +28,7 @@ fun UserNameModal(
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
+                TextField(
                     value = nameInput,
                     onValueChange = { nameInput = it },
                     label = { Text("Name or nickname") },

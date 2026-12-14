@@ -6,7 +6,6 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
@@ -64,6 +64,7 @@ fun SettingsScreen(
     onPickLeadFile: () -> Unit,
     onBackupExport: () -> Unit,
     onBackupRestore: () -> Unit,
+    onRequestWipe: () -> Unit,
     onClearInitialSection: () -> Unit = {},
     onDetailStateChanged: (Boolean) -> Unit = {}
 ) {
@@ -106,7 +107,8 @@ fun SettingsScreen(
                 onOpenDisclaimer = onOpenDisclaimer,
                 onPickLeadFile = onPickLeadFile,
                 onBackupExport = onBackupExport,
-                onBackupRestore = onBackupRestore
+                onBackupRestore = onBackupRestore,
+                onRequestWipe = onRequestWipe
             )
         }
     }
@@ -123,7 +125,8 @@ private fun SettingsDetailScreen(
     onOpenDisclaimer: () -> Unit,
     onPickLeadFile: () -> Unit,
     onBackupExport: () -> Unit,
-    onBackupRestore: () -> Unit
+    onBackupRestore: () -> Unit,
+    onRequestWipe: () -> Unit
 ) {
     val p = LocalGlowPalette.current
     Scaffold(
@@ -163,7 +166,7 @@ private fun SettingsDetailScreen(
                     if (state.isBusyOperation) {
                         Text(
                             text = state.busyOperationLabel.ifBlank { "Working…" },
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = FontFamily.SansSerif,
                             fontSize = 11.sp,
                             color = p.sky
                         )
@@ -174,7 +177,7 @@ private fun SettingsDetailScreen(
                     Divider(color = p.borderSubtle)
                     Text(
                         text = "Send Limit (${state.sendLimit.sentInBatch} / ${state.sendLimit.limitCount})",
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = FontFamily.SansSerif,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = p.amber
@@ -222,7 +225,7 @@ private fun SettingsDetailScreen(
                     if (state.isBusyOperation) {
                         Text(
                             text = state.busyOperationLabel.ifBlank { "Processing backup…" },
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = FontFamily.SansSerif,
                             fontSize = 11.sp,
                             color = p.sky
                         )
@@ -262,6 +265,24 @@ private fun SettingsDetailScreen(
                 19 -> DrawerUpcomingSection(vm, state)
                 20 -> DrawerFeedbackSection(vm)
                 21 -> DrawerFloatingPasteSection(vm)
+                22 -> {
+                    Text(
+                        text = "Danger zone",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = p.error
+                    )
+                    Text(
+                        text = "Delete loaded leads, campaigns, templates and processed states.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = p.textMuted
+                    )
+                    Button(
+                        onClick = onRequestWipe,
+                        colors = ButtonDefaults.buttonColors(containerColor = p.error)
+                    ) {
+                        Text("Wipe workspace")
+                    }
+                }
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -312,7 +333,8 @@ private fun SettingsMenuPage(
         SettingsMenuItem(14, "Homepage layout", "Card visibility", Icons.Default.Settings),
         SettingsMenuItem(19, "Upcoming leads preview", "Next queue items", Icons.Default.Info),
         SettingsMenuItem(20, "Feedback", "Request or report", Icons.Default.Info),
-        SettingsMenuItem(21, "Floating paste", "Auto-clicker", Icons.Default.Info)
+        SettingsMenuItem(21, "Floating paste", "Auto-clicker", Icons.Default.Info),
+        SettingsMenuItem(22, "Danger zone", "Wipe workspace", Icons.Default.Delete)
     )
     val query = searchQuery.trim()
     fun filter(items: List<SettingsMenuItem>) = if (query.isEmpty()) items else items.filter {
@@ -403,6 +425,7 @@ private fun settingsDetailTitle(index: Int): String = when (index) {
     19 -> "Upcoming leads preview"
     20 -> "Feedback"
     21 -> "Floating paste"
+    22 -> "Danger zone"
     else -> "Settings"
 }
 
@@ -425,7 +448,7 @@ private fun SettingsMenuGroup(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = title,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = FontFamily.SansSerif,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             color = p.sky,
@@ -535,7 +558,7 @@ private fun DrawerProfileSection(
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            TextField(
                 value = nameInput,
                 onValueChange = { nameInput = it },
                 label = { Text("Name / Nickname") },
@@ -544,7 +567,7 @@ private fun DrawerProfileSection(
             )
             CompactButton("Save", onClick = { vm.saveUserName(nameInput); vm.showToast("Profile updated") })
         }
-        Text("Rank Lvl ${tier.level} · ${tier.title} (${tier.currentSends} sends)", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.amber)
+        Text("Rank Lvl ${tier.level} · ${tier.title} (${tier.currentSends} sends)", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.amber)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -565,7 +588,7 @@ private fun DrawerProfileSection(
         LayoutToggle("Require passcode on launch", pinEnabled) { pinEnabled = it; vm.updateSecurityPin(pinInput, it, bioEnabled) }
         LayoutToggle("Allow Biometric unlock", bioEnabled) { bioEnabled = it; vm.updateSecurityPin(pinInput, pinEnabled, it) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            TextField(
                 value = pinInput,
                 onValueChange = { pinInput = it.filter { c -> c.isDigit() }.take(8) },
                 label = { Text("New Passcode (4-8 digits)") },
@@ -584,7 +607,7 @@ private fun DrawerProfileSection(
             })
         }
         Divider()
-        Text("Crash Recovery & Diagnostics", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+        Text("Crash Recovery & Diagnostics", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
         val rep = crashReport
         if (rep == null) {
             Text("No crashes recorded · Workspace healthy", fontSize = 11.sp, color = p.success)
@@ -592,12 +615,11 @@ private fun DrawerProfileSection(
             Surface(
                 color = p.surface2,
                 shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, p.error.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(CrashRecoveryManager.formatTimestamp(rep.timestamp), fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = p.error)
-                    Text(rep.summary, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = p.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(CrashRecoveryManager.formatTimestamp(rep.timestamp), fontFamily = FontFamily.SansSerif, fontSize = 10.sp, color = p.error)
+                    Text(rep.summary, fontFamily = FontFamily.SansSerif, fontSize = 10.sp, color = p.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         CompactOutlinedButton("Copy Log", onClick = {
                             EmailIntentHelper.copyPlainText(context, "Crash Log", "${rep.summary}\n\n${rep.stackTrace}")
@@ -634,14 +656,13 @@ private fun DrawerTemplatesSection(vm: OutreachViewModel, state: WorkspaceUiStat
             Surface(
                 color = p.surface1,
                 shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, if (t.id == state.activeTemplateId) p.sky else p.borderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Template Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = subj, onValueChange = { subj = it }, label = { Text("Subject") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text("Plain Body") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = html, onValueChange = { html = it }, label = { Text("HTML Body") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                    TextField(value = name, onValueChange = { name = it }, label = { Text("Template Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    TextField(value = subj, onValueChange = { subj = it }, label = { Text("Subject") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    TextField(value = body, onValueChange = { body = it }, label = { Text("Plain Body") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                    TextField(value = html, onValueChange = { html = it }, label = { Text("HTML Body") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -691,7 +712,7 @@ internal fun DrawerLeadIngestSection(
             )
         }
         if (state.isParsingFile) {
-            Text(state.parseProgressLabel, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.sky)
+            Text(state.parseProgressLabel, fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.sky)
             GlowProgressBar(progress = state.parseProgressFraction)
         }
         if (camp.headers.isNotEmpty()) {
@@ -744,12 +765,11 @@ internal fun DrawerLeadIngestSection(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = p.surface1,
-                border = BorderStroke(1.dp, p.borderStrong),
                 modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Paste Emails", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                    OutlinedTextField(
+                    TextField(
                         value = pasteText,
                         onValueChange = { pasteText = it },
                         label = { Text("Paste email addresses or list") },
@@ -831,7 +851,7 @@ private fun DrawerAiProviderSection(vm: OutreachViewModel, state: WorkspaceUiSta
                         vm.updateProviderConfig(activeProv) { c -> c.copy(keys = c.keys.map { if (it.id == k.id) it.copy(enabled = en) else it }) }
                     })
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("${k.label.ifBlank { "Key" }} · $masked", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textPrimary)
+                        Text("${k.label.ifBlank { "Key" }} · $masked", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.textPrimary)
                         Text(k.status.label, fontSize = 10.sp, color = stCol)
                     }
                 }
@@ -844,9 +864,9 @@ private fun DrawerAiProviderSection(vm: OutreachViewModel, state: WorkspaceUiSta
             }
         }
 
-        OutlinedTextField(value = newKeyVal, onValueChange = { newKeyVal = it }, label = { Text("Add API Key (${activeProv.keyHint})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        TextField(value = newKeyVal, onValueChange = { newKeyVal = it }, label = { Text("Add API Key (${activeProv.keyHint})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = newKeyLabel, onValueChange = { newKeyLabel = it }, label = { Text("Label") }, singleLine = true, modifier = Modifier.weight(1f))
+            TextField(value = newKeyLabel, onValueChange = { newKeyLabel = it }, label = { Text("Label") }, singleLine = true, modifier = Modifier.weight(1f))
             CompactButton("Add key", onClick = {
                 if (newKeyVal.isNotBlank()) {
                     vm.updateProviderConfig(activeProv) { c ->
@@ -872,7 +892,7 @@ private fun DrawerAiProviderSection(vm: OutreachViewModel, state: WorkspaceUiSta
         if (state.isTestingAiKeys) {
             Text(
                 text = state.aiKeyProgressLabel.ifBlank { "Working…" },
-                fontFamily = FontFamily.Monospace,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 11.sp,
                 color = p.sky
             )
@@ -885,12 +905,11 @@ private fun DrawerAiProviderSection(vm: OutreachViewModel, state: WorkspaceUiSta
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = p.surface1,
-                border = BorderStroke(1.dp, p.borderStrong),
                 modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Import Keys (KEY (Label))", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                    OutlinedTextField(value = importTxt, onValueChange = { importTxt = it }, minLines = 4, modifier = Modifier.fillMaxWidth())
+                    TextField(value = importTxt, onValueChange = { importTxt = it }, minLines = 4, modifier = Modifier.fillMaxWidth())
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { importKeysDialog = false }) { Text("Cancel") }
                         Spacer(Modifier.width(8.dp))
@@ -916,10 +935,10 @@ private fun DrawerPromptSettingsSection(vm: OutreachViewModel, state: WorkspaceU
     var spintax by remember(state.prompts) { mutableStateOf(state.prompts.spintax) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(value = outreach, onValueChange = { outreach = it }, label = { Text("AI Outreach Prompt") }, minLines = 3, maxLines = 5, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = fallback, onValueChange = { fallback = it }, label = { Text("AI Outreach Fallback Prompt") }, minLines = 3, maxLines = 5, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = spam, onValueChange = { spam = it }, label = { Text("Spam/Deliverability Check Prompt") }, minLines = 3, maxLines = 5, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = spintax, onValueChange = { spintax = it }, label = { Text("Spintax Prompt") }, minLines = 3, maxLines = 5, modifier = Modifier.fillMaxWidth())
+        TextField(value = outreach, onValueChange = { outreach = it }, label = { Text("AI Outreach Prompt") }, minLines = 3, maxLines = 5, modifier = Modifier.fillMaxWidth())
+        TextField(value = fallback, onValueChange = { fallback = it }, label = { Text("AI Outreach Fallback Prompt") }, minLines = 3, maxLines = 5, modifier = Modifier.fillMaxWidth())
+        TextField(value = spam, onValueChange = { spam = it }, label = { Text("Spam/Deliverability Check Prompt") }, minLines = 3, maxLines = 5, modifier = Modifier.fillMaxWidth())
+        TextField(value = spintax, onValueChange = { spintax = it }, label = { Text("Spintax Prompt") }, minLines = 3, maxLines = 5, modifier = Modifier.fillMaxWidth())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CompactOutlinedButton("Reset all", onClick = {
                 val def = DefaultPrompts.defaults()
@@ -940,7 +959,7 @@ private fun DrawerAppearanceSection(vm: OutreachViewModel, state: WorkspaceUiSta
     var customAct by remember(ap.customActionHex) { mutableStateOf(ap.customActionHex) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Theme mode", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textMuted)
+        Text("Theme mode", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.textMuted)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -981,7 +1000,7 @@ private fun DrawerAppearanceSection(vm: OutreachViewModel, state: WorkspaceUiSta
         }
 
         Divider(color = p.borderSubtle)
-        Text("Accent presets", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textMuted)
+        Text("Accent presets", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.textMuted)
         ACCENT_PRESETS.forEachIndexed { idx, preset ->
             val selected = !ap.materialYouEnabled && idx == ap.presetIndex && ap.customPrimaryHex.isBlank()
             Row(
@@ -1001,8 +1020,8 @@ private fun DrawerAppearanceSection(vm: OutreachViewModel, state: WorkspaceUiSta
                 }
             }
         }
-        OutlinedTextField(value = customPri, onValueChange = { customPri = it }, label = { Text("Primary #Hex") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = customAct, onValueChange = { customAct = it }, label = { Text("Action #Hex") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        TextField(value = customPri, onValueChange = { customPri = it }, label = { Text("Primary #Hex") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        TextField(value = customAct, onValueChange = { customAct = it }, label = { Text("Action #Hex") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CompactButton("Apply Hex", onClick = { vm.setCustomAccents(customPri, customAct) })
             CompactOutlinedButton("Reset", onClick = { vm.setAccentPreset(0) })
@@ -1134,7 +1153,7 @@ private fun DrawerMergeCsvSection(vm: OutreachViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Files staged: ${cachedTables.size} (${cachedTables.sumOf { it.second.rows.size }} total rows)", fontSize = 11.sp, color = p.textMuted)
         if (isMerging) {
-            Text(mergeProgressLabel, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.sky)
+            Text(mergeProgressLabel, fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.sky)
             GlowProgressBar(progress = mergeProgressFraction)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1203,13 +1222,13 @@ private fun DrawerSplitCsvSection(vm: OutreachViewModel, state: WorkspaceUiState
             FilterPillButton("Rows per file", byRowsMode, { byRowsMode = true })
             FilterPillButton("Number of files", !byRowsMode, { byRowsMode = false })
         }
-        OutlinedTextField(value = countInput, onValueChange = { countInput = it.filter { c -> c.isDigit() } }, label = { Text(if (byRowsMode) "Rows per file" else "Number of files") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = prefix, onValueChange = { prefix = it }, label = { Text("Output prefix") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        TextField(value = countInput, onValueChange = { countInput = it.filter { c -> c.isDigit() } }, label = { Text(if (byRowsMode) "Rows per file" else "Number of files") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        TextField(value = prefix, onValueChange = { prefix = it }, label = { Text("Output prefix") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         LayoutToggle("Repeat header row in every file", repeatHeader) { repeatHeader = it }
         if (progressText.isNotBlank()) {
             GlowProgressBar(progress = progressFraction.coerceIn(0f, 1f))
             Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(progressText, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.sky)
+                Text(progressText, fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.sky)
                 CompactOutlinedButton("Cancel", textColor = p.error, onClick = { cancelFlag = true })
             }
         }
@@ -1231,7 +1250,7 @@ private fun DrawerDedupeValidationSection(vm: OutreachViewModel, state: Workspac
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LayoutToggle("Cross-campaign dedupe", state.dedupeEnabled) { vm.setDedupeConfig(it, state.dedupeMatchDomains) }
         LayoutToggle("Also match by domain", state.dedupeMatchDomains) { vm.setDedupeConfig(state.dedupeEnabled, it) }
-        Text("History: ${state.sentEmailHistory.size} emails · ${state.sentDomainHistory.size} domains", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.textMuted)
+        Text("History: ${state.sentEmailHistory.size} emails · ${state.sentDomainHistory.size} domains", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.textMuted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CompactOutlinedButton("Skip contacted", enabled = !state.isBusyOperation, onClick = { vm.skipAllPreviouslyContacted() })
             if (!confirmClear) {
@@ -1252,10 +1271,10 @@ private fun DrawerDedupeValidationSection(vm: OutreachViewModel, state: Workspac
             val frac = if (parts.size == 2 && parts[0] != null && parts[1] != null && parts[1]!! > 0f) {
                 (parts[0]!! / parts[1]!!).coerceIn(0f, 1f)
             } else null
-            Text("Checking DNS MX/A: ${state.validityProgress}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.sky)
+            Text("Checking DNS MX/A: ${state.validityProgress}", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.sky)
             GlowProgressBar(progress = frac)
         } else if (state.isBusyOperation) {
-            Text(state.busyOperationLabel.ifBlank { "Updating lead history…" }, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.sky)
+            Text(state.busyOperationLabel.ifBlank { "Updating lead history…" }, fontFamily = FontFamily.SansSerif, fontSize = 11.sp, color = p.sky)
             GlowProgressBar(progress = null)
         }
         FlowRow(
@@ -1279,7 +1298,7 @@ private fun DrawerUpcomingSection(vm: OutreachViewModel, state: WorkspaceUiState
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LayoutToggle("Enable Upcoming Leads Preview", uc.enabled) { vm.updateUpcomingConfig(uc.copy(enabled = it)) }
-        OutlinedTextField(
+        TextField(
             value = cntInput,
             onValueChange = {
                 cntInput = it.filter { c -> c.isDigit() }
@@ -1322,8 +1341,8 @@ private fun DrawerFeedbackSection(vm: OutreachViewModel) {
             FilterPillButton("Feature Request", !isBug, { isBug = false })
             FilterPillButton("Bug Report", isBug, { isBug = true })
         }
-        OutlinedTextField(value = topic, onValueChange = { topic = it }, label = { Text("Topic (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text("Message") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+        TextField(value = topic, onValueChange = { topic = it }, label = { Text("Topic (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        TextField(value = body, onValueChange = { body = it }, label = { Text("Message") }, minLines = 3, modifier = Modifier.fillMaxWidth())
         CompactButton(
             text = "Send via Email",
             onClick = {

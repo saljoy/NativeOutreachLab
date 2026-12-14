@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,7 +64,7 @@ fun WeeklyVictorySummarySection(
         ) {
             Text(
                 text = "Weekly Victory · $weekRange",
-                fontFamily = FontFamily.Monospace,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = p.sky,
@@ -94,7 +93,7 @@ fun WeeklyVictorySummarySection(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = "Rank Lvl ${tier.level} · ${tier.title}",
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = FontFamily.SansSerif,
                         fontSize = 11.sp,
                         color = p.amber
                     )
@@ -153,7 +152,7 @@ fun LifetimeTierFooter(
             ) {
                 Text(
                     text = "${tier.currentSends} total sends · ${tier.remaining} left to ${tier.nextTitle}",
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = FontFamily.SansSerif,
                     fontSize = 11.sp,
                     color = p.textMuted,
                     modifier = Modifier.widthIn(min = 180.dp)
@@ -231,7 +230,6 @@ fun VictoryCardDialog(
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = p.surface1,
-            border = BorderStroke(1.dp, p.borderStrong),
             modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 460.dp)
         ) {
             Column(
@@ -257,7 +255,6 @@ fun VictoryCardDialog(
                         .fillMaxWidth()
                         .aspectRatio(1200f / 630f)
                         .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, p.borderStrong, RoundedCornerShape(12.dp))
                 )
 
                 FlowRow(
