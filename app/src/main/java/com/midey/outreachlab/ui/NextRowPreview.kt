@@ -245,10 +245,9 @@ fun NextRowPreviewSection(
         }
 
         // Responsive wrapping Copy + Skip + Send buttons (zero cropping!)
-        FlowRow(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             CompactOutlinedButton(
                 text = "Copy subject & body",
@@ -259,34 +258,6 @@ fun NextRowPreviewSection(
                     vm.showToast("Subject & body copied")
                 }
             )
-
-            if (!state.dragSendUnlocked && !state.hasCustomDragPos) {
-                CompactOutlinedButton(
-                    text = "Skip",
-                    enabled = !state.isPreparingSend,
-                    onClick = { vm.skipLead(nextRow.rowIndex) }
-                )
-                ActionButton(
-                    text = if (state.isPreparingSend) "Preparing…" else "Send current",
-                    icon = Icons.AutoMirrored.Filled.Send,
-                    enabled = !limitBlocked && !state.isPreparingSend,
-                    color = if (state.ownerConfig.keepSendColorInNormalMode) {
-                        parseHexColorOrNull(state.ownerConfig.sendColorHex) ?: p.amber
-                    } else p.amber,
-                    onClick = { vm.sendCurrentLead(context, nextRow.rowIndex) }
-                )
-            }
-        }
-        if (state.isPreparingSend && !state.dragSendUnlocked && !state.hasCustomDragPos) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = if (state.htmlMode) "Flattening HTML & preparing email…" else "Preparing email…",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                color = p.sky
-            )
-            Spacer(Modifier.height(4.dp))
-            GlowProgressBar(color = p.sky, trackColor = p.surface1)
         }
 
         // Upcoming Leads Preview ("Up next (N)")
@@ -378,7 +349,7 @@ fun DraggableFloatingSendOverlay(
         modifier = Modifier
             .fillMaxSize()
             .navigationBarsPadding()
-            .padding(16.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 92.dp),
         contentAlignment = Alignment.BottomEnd
     ) {
         val maxW = with(density) { maxWidth.toPx() }

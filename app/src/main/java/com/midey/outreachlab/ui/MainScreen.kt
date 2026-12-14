@@ -25,7 +25,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -36,9 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -528,7 +528,6 @@ fun MainScreen(
 ) {
     val p = LocalGlowPalette.current
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
     var selectedDestination by remember { mutableStateOf(MainDestination.SEND) }
     var previousDestination by remember { mutableStateOf(MainDestination.SEND) }
     var settingsSectionToOpen by remember { mutableStateOf<Int?>(null) }
@@ -640,6 +639,7 @@ fun MainScreen(
 
                 AnimatedContent(
                     targetState = selectedDestination,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     transitionSpec = {
                         (fadeIn() + slideInHorizontally(initialOffsetX = { it / 6 }))
                             .togetherWith(fadeOut() + slideOutHorizontally(targetOffsetX = { -it / 6 }))
@@ -652,7 +652,7 @@ fun MainScreen(
                         vm = vm,
                         state = state,
                         initialExpandedSection = settingsSectionToOpen,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxSize(),
                         onOpenVictoryCard = { showVictoryModal = true },
                         onOpenDisclaimer = { showDisclaimerSheet = true },
                         onPickLeadFile = {
@@ -673,8 +673,7 @@ fun MainScreen(
                         }
                         Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
+                                .fillMaxSize()
                                 .verticalScroll(scrollState)
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -751,49 +750,10 @@ fun MainScreen(
                                 MainDestination.SETTINGS -> Unit
                             }
 
-                            val showFloatingSend = state.dragSendUnlocked || state.hasCustomDragPos
-                            Spacer(Modifier.height(if (showFloatingSend) 82.dp else 16.dp))
+                            Spacer(Modifier.height(if (destination == MainDestination.SEND) 82.dp else 16.dp))
                         }
                     }
                     }
-                    }
-                }
-
-                if (selectedDestination == MainDestination.SEND && !settingsDetailOpen) {
-                    Surface(
-                        color = p.surface1,
-                        tonalElevation = 3.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            FilledTonalButton(
-                                onClick = {
-                                    if (ownerModeActive && ownerPending != null) vm.skipOwnerQueueEmail(ownerPending.email)
-                                    else if (nextIdx != null) vm.skipLead(nextIdx)
-                                    else vm.showToast("No lead in queue to skip")
-                                },
-                                modifier = Modifier.weight(1f).height(48.dp)
-                            ) {
-                                Text("Skip")
-                            }
-                            Button(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    if (ownerModeActive && ownerPending != null) vm.sendOwnerQueueEmail(context, ownerPending)
-                                    else if (nextIdx != null) vm.sendCurrentLead(context, nextIdx)
-                                    else vm.showToast("Load a CSV lead list first")
-                                },
-                                enabled = (nextIdx != null || ownerModeActive) && (!limitBlocked || ownerModeActive),
-                                modifier = Modifier.weight(2f).height(48.dp)
-                            ) {
-                                Text("Send")
-                            }
-                        }
                     }
                 }
 
@@ -811,29 +771,29 @@ fun MainScreen(
                             },
                             icon = {
                                 val icon = when (destination) {
-                                    MainDestination.SEND -> Icons.Default.MailOutline
-                                    MainDestination.QUEUE -> Icons.Default.Info
-                                    MainDestination.LEADS -> Icons.Default.Search
-                                    MainDestination.SETTINGS -> Icons.Default.Settings
+                                    MainDestination.SEND -> Icons.AutoMirrored.Filled.Send
+                                    MainDestination.QUEUE -> Icons.AutoMirrored.Filled.List
+                                    MainDestination.LEADS -> Icons.Filled.Group
+                                    MainDestination.SETTINGS -> Icons.Filled.Settings
                                 }
                                 Icon(icon, contentDescription = destination.label)
                             },
                             label = { Text(destination.label) },
                             alwaysShowLabel = true,
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = p.sky,
-                                selectedTextColor = p.sky,
-                                indicatorColor = p.sky.copy(alpha = 0.14f),
-                                unselectedIconColor = p.textMuted,
-                                unselectedTextColor = p.textMuted
+                                selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
                     }
                 }
             }
 
-            // Draggable Floating Send/Skip Overlay
-            val showFloatingSend = state.dragSendUnlocked || state.hasCustomDragPos
+            // Draggable Floating Send/Skip Overlay (only Skip/Send control; visible by default on Send tab)
+            val showFloatingSend = selectedDestination == MainDestination.SEND && !settingsDetailOpen
             val floatSendColor = if (state.ownerConfig.keepSendColorInNormalMode || ownerModeActive) {
                 parseHexColorOrNull(state.ownerConfig.sendColorHex) ?: p.amber
             } else p.amber
