@@ -15,7 +15,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -201,7 +203,7 @@ fun wrapSelectionInCode(
     return TextFieldValue(updated, TextRange(start + prefix.length, start + prefix.length + selected.length))
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun HtmlCodeRichToolsBar(
     codeValue: TextFieldValue,
@@ -295,7 +297,7 @@ private fun ToolChip(label: String, onClick: () -> Unit) {
 
 private class VisualWebViewState(var lastZoom: Int = 100)
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
 fun VisualHtmlEditorPanel(
@@ -322,6 +324,7 @@ fun VisualHtmlEditorPanel(
     var showTableDialog by remember { mutableStateOf(false) }
     var showBlockDialog by remember { mutableStateOf(false) }
     var showLinkDialog by remember { mutableStateOf(false) }
+    var showMoreSheet by remember { mutableStateOf(false) }
 
     var customColorHex by remember { mutableStateOf("#0EA5E9") }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -380,10 +383,12 @@ fun VisualHtmlEditorPanel(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
             FilterPillButton(
                 label = if (hasUnsyncedEdits) "Sync ★" else "Synced ✓",
@@ -510,6 +515,7 @@ fun VisualHtmlEditorPanel(
                     ToolChip("Unlink") { execCmd("unlink") }
                     ToolChip("HR") { execCmd("insertHorizontalRule") }
                     ToolChip("BR") { insertHtml("<br />") }
+                    ToolChip("More") { showMoreSheet = true }
                 }
 
                 OutlinedTextField(
@@ -713,6 +719,35 @@ fun VisualHtmlEditorPanel(
                     trackColor = Color.Transparent,
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
+            }
+        }
+    }
+
+    if (showMoreSheet) {
+        ModalBottomSheet(onDismissRequest = { showMoreSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "More formatting",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = p.textPrimary
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ToolChip("Pad 8") { applyBlockStyle("padding", "8px") }
+                    ToolChip("Pad 16") { applyBlockStyle("padding", "16px") }
+                    ToolChip("Border Light") { applyBlockStyle("border", "1px solid #CBD5E1") }
+                    ToolChip("No Border") { applyBlockStyle("border", "none") }
+                    ToolChip("Rad 8") { applyBlockStyle("borderRadius", "8px") }
+                    ToolChip("Rad 16") { applyBlockStyle("borderRadius", "16px") }
+                    ToolChip("Image URL") { showImageDialog = true }
+                    ToolChip("Upload Img") { imagePicker.launch("image/*") }
+                    ToolChip("Table") { showTableDialog = true }
+                }
             }
         }
     }

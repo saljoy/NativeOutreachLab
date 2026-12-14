@@ -59,6 +59,8 @@ fun SendConsoleCard(
 ) {
     val p = LocalGlowPalette.current
     var consoleExpanded by remember { mutableStateOf(true) }
+    var editorMode by remember { mutableStateOf("Edit") }
+    var previewWidth by remember { mutableIntStateOf(375) }
 
     val camp = state.activeCampaign
     val layout = state.layout
@@ -107,15 +109,20 @@ fun SendConsoleCard(
                 if (layout.showBlockSubjectBody) {
                     ComposerBlock(
                         vm = vm,
-                        state = state
+                        state = state,
+                        editorMode = editorMode,
+                        previewWidth = previewWidth,
+                        onEditorModeChange = { editorMode = it },
+                        onPreviewWidthChange = { previewWidth = it }
                     )
                 }
 
-                if (state.htmlMode && layout.showLiveHtmlPreview) {
+                if (state.htmlMode && layout.showLiveHtmlPreview && editorMode == "Preview") {
                     LiveHtmlPreviewBlock(
                         vm = vm,
                         state = state,
-                        flattener = flattener
+                        flattener = flattener,
+                        previewWidth = previewWidth
                     )
                 }
 
@@ -712,7 +719,11 @@ private fun MailtoLengthIndicator(
 @Composable
 private fun ComposerBlock(
     vm: OutreachViewModel,
-    state: WorkspaceUiState
+    state: WorkspaceUiState,
+    editorMode: String,
+    previewWidth: Int,
+    onEditorModeChange: (String) -> Unit,
+    onPreviewWidthChange: (Int) -> Unit
 ) {
     val p = LocalGlowPalette.current
     val camp = state.activeCampaign
@@ -726,8 +737,54 @@ private fun ComposerBlock(
     }
     var tagsExpanded by remember(camp.headers.size) { mutableStateOf(camp.headers.size <= 12) }
     var sigsExpanded by remember { mutableStateOf(false) }
+    var previewMenuOpen by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(p.surface2)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf("Edit", "Preview").forEach { mode ->
+                val selected = editorMode == mode
+                Text(
+                    text = mode,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    color = if (selected) p.textPrimary else p.textMuted,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) p.surface1 else Color.Transparent)
+                        .clickable { onEditorModeChange(mode) }
+                        .padding(vertical = 10.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+        }
+
+        if (editorMode == "Preview") {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                CompactOutlinedButton(
+                    text = if (previewWidth == 0) "Desktop" else "${previewWidth}px",
+                    onClick = { previewMenuOpen = true }
+                )
+                DropdownMenu(expanded = previewMenuOpen, onDismissRequest = { previewMenuOpen = false }) {
+                    listOf(0, 320, 375, 414).forEach { width ->
+                        DropdownMenuItem(
+                            text = { Text(if (width == 0) "Desktop" else "${width}px") },
+                            onClick = {
+                                onPreviewWidthChange(width)
+                                previewMenuOpen = false
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
         if (state.isDraftUnsynced) {
             Surface(
                 color = p.amber.copy(alpha = 0.14f),
@@ -793,20 +850,22 @@ private fun ComposerBlock(
         )
 
         // Plain-Text or Dual HTML Editor (isolated recomposition scopes)
-        if (!state.htmlMode) {
-            PlainBodyEditorBox(
-                vm = vm,
-                spintaxLoadingField = state.spintaxLoadingField,
-                activeProviderLabel = state.activeProvider.label
-            )
-        } else {
-            if (state.layout.showHtmlModeTabs) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterPillButton("Code", htmlEditorTab == 0, { htmlEditorTab = 0 }, modifier = Modifier.weight(1f))
-                    FilterPillButton("Visual", htmlEditorTab == 1, { htmlEditorTab = 1 }, modifier = Modifier.weight(1f))
+        if (editorMode == "Edit") {
+            if (!state.htmlMode) {
+                PlainBodyEditorBox(
+                    vm = vm,
+                    spintaxLoadingField = state.spintaxLoadingField,
+                    activeProviderLabel = state.activeProvider.label
+                )
+            } else {
+                if (state.layout.showHtmlModeTabs) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterPillButton("Code", htmlEditorTab == 0, { htmlEditorTab = 0 }, modifier = Modifier.weight(1f))
+                        FilterPillButton("Visual", htmlEditorTab == 1, { htmlEditorTab = 1 }, modifier = Modifier.weight(1f))
+                    }
                 }
+                HtmlEditorContainer(vm = vm, state = state, htmlEditorTab = htmlEditorTab)
             }
-            HtmlEditorContainer(vm = vm, state = state, htmlEditorTab = htmlEditorTab)
         }
 
         // Signature Footer
@@ -1065,13 +1124,14 @@ private fun TokenChip(token: String, sample: String, accent: Color, onClick: () 
 private fun LiveHtmlPreviewBlock(
     vm: OutreachViewModel,
     state: WorkspaceUiState,
-    flattener: HtmlClipboardFlattener
+    flattener: HtmlClipboardFlattener,
+    previewWidth: Int
 ) {
     val p = LocalGlowPalette.current
     var renderRecoveryKey by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var mobileMode by remember { mutableStateOf(false) }
+    val mobileMode = previewWidth > 0
     var zoom by remember { mutableIntStateOf(100) }
     var allowPreviewScroll by remember { mutableStateOf(false) }
     var previewExpanded by remember { mutableStateOf(false) }
@@ -1082,7 +1142,7 @@ private fun LiveHtmlPreviewBlock(
         title = "Live HTML Preview",
         expanded = previewExpanded,
         onToggle = { previewExpanded = !previewExpanded },
-        badge = if (mobileMode) "375px · $zoom%" else "Desktop · $zoom%",
+        badge = if (mobileMode) "${previewWidth}px · $zoom%" else "Desktop · $zoom%",
         accent = p.sky
     ) {
         val rawHtmlCode by vm.htmlCodeField.collectAsState()
@@ -1139,8 +1199,6 @@ private fun LiveHtmlPreviewBlock(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                FilterPillButton("Desktop", !mobileMode, { mobileMode = false })
-                FilterPillButton("Mobile 375px", mobileMode, { mobileMode = true })
                 FilterPillButton("-", false, { zoom = (zoom - 10).coerceAtLeast(50) })
                 FilterPillButton("${zoom}%", true, { zoom = 100 })
                 FilterPillButton("+", false, { zoom = (zoom + 10).coerceAtMost(200) })
@@ -1160,7 +1218,7 @@ private fun LiveHtmlPreviewBlock(
                     .border(1.dp, p.borderStrong, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.TopCenter
             ) {
-                val widthMod = if (mobileMode) Modifier.width(375.dp) else Modifier.fillMaxWidth()
+                val widthMod = if (mobileMode) Modifier.width(previewWidth.dp) else Modifier.fillMaxWidth()
                 key(renderRecoveryKey) {
                     AndroidView(
                         factory = { ctx ->

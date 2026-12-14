@@ -3,6 +3,7 @@ package com.midey.outreachlab.ui
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -17,14 +18,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MailOutline
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -73,9 +81,25 @@ fun SettingsDrawerSheet(
         mutableStateOf(initialExpandedSection == null || initialExpandedSection >= 7)
     }
     fun toggle(i: Int) { expandedIdx = if (expandedIdx == i) null else i }
+    fun selectSettingsItem(i: Int) {
+        expandedIdx = i
+        workspaceGroupExpanded = i in 1..6
+        appSettingsGroupExpanded = i >= 7
+    }
+
+    BackHandler(enabled = embedded && expandedIdx != null) {
+        expandedIdx = null
+    }
 
     val drawerContent: @Composable () -> Unit = {
-        Column(
+        if (embedded && expandedIdx == null) {
+            SettingsMenuPage(
+                vm = vm,
+                state = state,
+                onSelect = ::selectSettingsItem
+            )
+        } else {
+            Column(
             modifier = if (embedded) {
                 modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)
             } else {
@@ -102,7 +126,11 @@ fun SettingsDrawerSheet(
                         color = p.textMuted
                     )
                 }
-                if (!embedded) {
+                if (embedded && expandedIdx != null) {
+                    IconButton(onClick = { expandedIdx = null }, modifier = Modifier.size(36.dp)) {
+                        Text("‹", fontSize = 24.sp, color = p.textPrimary)
+                    }
+                } else if (!embedded) {
                     IconButton(onClick = onCloseDrawer, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.Default.Close, contentDescription = "Close drawer", tint = p.textMuted)
                     }
@@ -128,7 +156,7 @@ fun SettingsDrawerSheet(
                 AnimatedVisibility(visible = workspaceGroupExpanded) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         // 1. Campaign, Send Mode & Batch Limit
-                        CollapsibleSubSection(
+                        if (!embedded || expandedIdx == 1) CollapsibleSubSection(
                             title = "1. Campaign & Send Mode",
                             expanded = expandedIdx == 1,
                             onToggle = { toggle(1) },
@@ -159,7 +187,7 @@ fun SettingsDrawerSheet(
                         }
 
                         // 2. Queue & Filters
-                        CollapsibleSubSection(
+                        if (!embedded || expandedIdx == 2) CollapsibleSubSection(
                             title = "2. Queue & Filters",
                             expanded = expandedIdx == 2,
                             onToggle = { toggle(2) },
@@ -169,7 +197,7 @@ fun SettingsDrawerSheet(
                         }
 
                         // 3. Test Sandbox
-                        CollapsibleSubSection(
+                        if (!embedded || expandedIdx == 3) CollapsibleSubSection(
                             title = "3. Test Sandbox",
                             expanded = expandedIdx == 3,
                             onToggle = { toggle(3) },
@@ -180,7 +208,7 @@ fun SettingsDrawerSheet(
 
                         // 4. Active Template & Rotation
                         val activeTplName = state.templates.firstOrNull { it.id == state.activeTemplateId }?.name
-                        CollapsibleSubSection(
+                        if (!embedded || expandedIdx == 4) CollapsibleSubSection(
                             title = "4. Active Template & Rotation",
                             expanded = expandedIdx == 4,
                             onToggle = { toggle(4) },
@@ -188,14 +216,24 @@ fun SettingsDrawerSheet(
                         ) {
                             ActiveTemplateRotationBlock(vm = vm, state = state)
                         }
+                        if (embedded && expandedIdx == 4) {
+                            CollapsibleSubSection(
+                                title = "Templates library",
+                                expanded = true,
+                                onToggle = {},
+                                badge = "${state.templates.size} saved"
+                            ) {
+                                DrawerTemplatesSection(vm, state)
+                            }
+                        }
 
                         // 5. Look up by email
-                        CollapsibleSubSection("5. Look up by email", expandedIdx == 5, { toggle(5) }) {
+                        if (!embedded || expandedIdx == 5) CollapsibleSubSection("5. Look up by email", expandedIdx == 5, { toggle(5) }) {
                             LeadLookupContent(state = state, onToast = { vm.showToast(it) })
                         }
 
                         // 6. Spam & Link Health
-                        CollapsibleSubSection("6. Spam & Link Health", expandedIdx == 6, { toggle(6) }) {
+                        if (!embedded || expandedIdx == 6) CollapsibleSubSection("6. Spam & Link Health", expandedIdx == 6, { toggle(6) }) {
                             val subTxt = vm.subjectField.collectAsState().value.text
                             val bodyTxt = if (state.htmlMode) {
                                 vm.htmlCodeField.collectAsState().value.text
@@ -219,7 +257,7 @@ fun SettingsDrawerSheet(
                 AnimatedVisibility(visible = appSettingsGroupExpanded) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         // 7. Notifications
-                        CollapsibleSubSection("7. Notifications", expandedIdx == 7, { toggle(7) }) {
+                        if (!embedded || expandedIdx == 7) CollapsibleSubSection("7. Notifications", expandedIdx == 7, { toggle(7) }) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -236,42 +274,42 @@ fun SettingsDrawerSheet(
                         }
 
                         // 8. Your Profile & Lock
-                        CollapsibleSubSection("8. Your Profile & Lock", expandedIdx == 8, { toggle(8) }) {
+                        if (!embedded || expandedIdx == 8) CollapsibleSubSection("8. Your Profile & Lock", expandedIdx == 8, { toggle(8) }) {
                             DrawerProfileSection(vm, state, onOpenVictoryCard, onOpenDisclaimer, onCloseDrawer)
                         }
 
                         // 9. Templates
-                        CollapsibleSubSection("9. Templates (${state.templates.size})", expandedIdx == 9, { toggle(9) }) {
+                        if (!embedded || expandedIdx == 9) CollapsibleSubSection("9. Templates (${state.templates.size})", expandedIdx == 9, { toggle(9) }) {
                             DrawerTemplatesSection(vm, state)
                         }
 
                         // 10. Lead List / CSV
-                        CollapsibleSubSection("10. Lead List / CSV", expandedIdx == 10, { toggle(10) }) {
+                        if (!embedded || expandedIdx == 10) CollapsibleSubSection("10. Lead List / CSV", expandedIdx == 10, { toggle(10) }) {
                             DrawerLeadIngestSection(vm, state, onPickLeadFile)
                         }
 
                         // 11. AI Provider & Keys
-                        CollapsibleSubSection("11. AI Provider & Keys", expandedIdx == 11, { toggle(11) }, badge = state.activeProvider.label) {
+                        if (!embedded || expandedIdx == 11) CollapsibleSubSection("11. AI Provider & Keys", expandedIdx == 11, { toggle(11) }, badge = state.activeProvider.label) {
                             DrawerAiProviderSection(vm, state)
                         }
 
                         // 12. Prompt Settings
-                        CollapsibleSubSection("12. Prompt Settings", expandedIdx == 12, { toggle(12) }) {
+                        if (!embedded || expandedIdx == 12) CollapsibleSubSection("12. Prompt Settings", expandedIdx == 12, { toggle(12) }) {
                             DrawerPromptSettingsSection(vm, state)
                         }
 
                         // 13. Appearance
-                        CollapsibleSubSection("13. Appearance", expandedIdx == 13, { toggle(13) }) {
+                        if (!embedded || expandedIdx == 13) CollapsibleSubSection("13. Appearance", expandedIdx == 13, { toggle(13) }) {
                             DrawerAppearanceSection(vm, state)
                         }
 
                         // 14. Homepage Layout
-                        CollapsibleSubSection("14. Homepage Layout", expandedIdx == 14, { toggle(14) }) {
+                        if (!embedded || expandedIdx == 14) CollapsibleSubSection("14. Homepage Layout", expandedIdx == 14, { toggle(14) }) {
                             DrawerLayoutSection(vm, state)
                         }
 
                         // 15. Backup & Migrate
-                        CollapsibleSubSection("15. Backup & Migrate", expandedIdx == 15, { toggle(15) }) {
+                        if (!embedded || expandedIdx == 15) CollapsibleSubSection("15. Backup & Migrate", expandedIdx == 15, { toggle(15) }) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (state.isBusyOperation) {
                                     Text(
@@ -294,34 +332,35 @@ fun SettingsDrawerSheet(
                         }
 
                         // 16. Merge CSV Files
-                        CollapsibleSubSection("16. Merge CSV Files", expandedIdx == 16, { toggle(16) }) {
+                        if (!embedded || expandedIdx in 16..18) CollapsibleSubSection("16. Merge CSV Files", expandedIdx == 16, { toggle(16) }) {
                             DrawerMergeCsvSection(vm)
                         }
 
                         // 17. Split CSV/Excel
-                        CollapsibleSubSection("17. Split CSV / Excel", expandedIdx == 17, { toggle(17) }) {
+                        if (!embedded || expandedIdx in 16..18) CollapsibleSubSection("17. Split CSV / Excel", expandedIdx == 17, { toggle(17) }) {
                             DrawerSplitCsvSection(vm, state)
                         }
 
                         // 18. Dedupe & Validation
-                        CollapsibleSubSection("18. Dedupe & Validation", expandedIdx == 18, { toggle(18) }) {
+                        if (!embedded || expandedIdx in 16..18) CollapsibleSubSection("18. Dedupe & Validation", expandedIdx == 18, { toggle(18) }) {
                             DrawerDedupeValidationSection(vm, state)
                         }
 
                         // 19. Upcoming Leads Preview
-                        CollapsibleSubSection("19. Upcoming Leads Preview", expandedIdx == 19, { toggle(19) }) {
+                        if (!embedded || expandedIdx == 19) CollapsibleSubSection("19. Upcoming Leads Preview", expandedIdx == 19, { toggle(19) }) {
                             DrawerUpcomingSection(vm, state)
                         }
 
                         // 20. Request Feature / Report Bug
-                        CollapsibleSubSection("20. Request Feature / Report Bug", expandedIdx == 20, { toggle(20) }) {
+                        if (!embedded || expandedIdx == 20) CollapsibleSubSection("20. Request Feature / Report Bug", expandedIdx == 20, { toggle(20) }) {
                             DrawerFeedbackSection(vm)
                         }
 
                         // 21. Floating Paste & Auto-Clicker
-                        CollapsibleSubSection("21. Floating Paste & Auto-Clicker", expandedIdx == 21, { toggle(21) }) {
+                        if (!embedded || expandedIdx == 21) CollapsibleSubSection("21. Floating Paste & Auto-Clicker", expandedIdx == 21, { toggle(21) }) {
                             DrawerFloatingPasteSection(vm)
                         }
+                    }
                     }
                 }
 
@@ -339,6 +378,224 @@ fun SettingsDrawerSheet(
             modifier = modifier.widthIn(min = 240.dp, max = 336.dp)
         ) {
             drawerContent()
+        }
+    }
+}
+
+@Composable
+private fun SettingsMenuPage(
+    vm: OutreachViewModel,
+    state: WorkspaceUiState,
+    onSelect: (Int) -> Unit
+) {
+    val p = LocalGlowPalette.current
+    var searchQuery by remember { mutableStateOf("") }
+    val outreachItems = listOf(
+        SettingsMenuItem(1, "Campaign & send mode", state.activeCampaign.name, Icons.Default.MailOutline),
+        SettingsMenuItem(2, "Queue & filters", "${state.totalPendingCount} pending · ${state.totalProcessedCount} done", Icons.Default.Search),
+        SettingsMenuItem(
+            index = 3,
+            title = "Test sandbox",
+            value = if (state.testAutoPaste) "On" else "Off",
+            icon = Icons.Default.Info,
+            toggleChecked = state.testAutoPaste,
+            onToggle = { vm.setTestOptions(it, state.testRandomizePerSend) }
+        ),
+        SettingsMenuItem(4, "Templates & notation", "${state.templates.size} templates", Icons.Default.Info),
+        SettingsMenuItem(5, "CSV lookup", "Search any CSV cell", Icons.Default.Search),
+        SettingsMenuItem(6, "Spam & link health", "All checks", Icons.Default.Info)
+    )
+    val dataItems = listOf(
+        SettingsMenuItem(10, "Lead list / CSV", "${state.allRows.size} leads", Icons.Default.MailOutline),
+        SettingsMenuItem(16, "Merge, split & dedupe", "CSV and Excel tools", Icons.Default.Add),
+        SettingsMenuItem(15, "Backup & migrate", "Export or restore", Icons.Default.Settings)
+    )
+    val appItems = listOf(
+        SettingsMenuItem(
+            index = 7,
+            title = "Notifications",
+            value = if (state.notificationsEnabled) "On" else "Off",
+            icon = Icons.Default.Info,
+            toggleChecked = state.notificationsEnabled,
+            onToggle = vm::setNotificationsEnabled
+        ),
+        SettingsMenuItem(8, "Profile & lock", state.userName.ifBlank { "Set your name" }, Icons.Default.Person),
+        SettingsMenuItem(11, "AI provider & keys", state.activeProvider.label, Icons.Default.Settings),
+        SettingsMenuItem(12, "Prompt settings", "AI prompts", Icons.Default.Info),
+        SettingsMenuItem(13, "Appearance", "Dark theme", Icons.Default.Settings),
+        SettingsMenuItem(14, "Homepage layout", "Card visibility", Icons.Default.Settings),
+        SettingsMenuItem(19, "Upcoming leads preview", "Next queue items", Icons.Default.Info),
+        SettingsMenuItem(20, "Feedback", "Request or report", Icons.Default.Info),
+        SettingsMenuItem(21, "Floating paste", "Auto-clicker", Icons.Default.Info)
+    )
+    val query = searchQuery.trim()
+    fun filter(items: List<SettingsMenuItem>) = if (query.isEmpty()) items else items.filter {
+        it.title.contains(query, ignoreCase = true) || it.value.contains(query, ignoreCase = true)
+    }
+    val filteredOutreach = filter(outreachItems)
+    val filteredData = filter(dataItems)
+    val filteredApp = filter(appItems)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Settings",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = p.textPrimary
+            )
+            Text(
+                text = "Choose a menu to customize your workspace",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textMuted
+            )
+        }
+
+        TextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = p.textMuted) },
+            placeholder = { Text("Search settings", color = p.textMuted) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = p.surface1,
+                unfocusedContainerColor = p.surface1,
+                focusedIndicatorColor = p.surface1,
+                unfocusedIndicatorColor = p.surface1,
+                cursorColor = p.sky,
+                focusedTextColor = p.textPrimary,
+                unfocusedTextColor = p.textPrimary
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (filteredOutreach.isNotEmpty()) {
+            SettingsMenuGroup(title = "Outreach", items = filteredOutreach, onSelect = onSelect)
+        }
+        if (filteredData.isNotEmpty()) {
+            SettingsMenuGroup(title = "Data tools", items = filteredData, onSelect = onSelect)
+        }
+        if (filteredApp.isNotEmpty()) {
+            SettingsMenuGroup(title = "App", items = filteredApp, onSelect = onSelect)
+        }
+        if (filteredOutreach.isEmpty() && filteredData.isEmpty() && filteredApp.isEmpty()) {
+            Text(
+                text = "No settings match \"$searchQuery\"",
+                style = MaterialTheme.typography.bodyMedium,
+                color = p.textMuted,
+                modifier = Modifier.padding(vertical = 24.dp)
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+private data class SettingsMenuItem(
+    val index: Int,
+    val title: String,
+    val value: String,
+    val icon: ImageVector,
+    val toggleChecked: Boolean? = null,
+    val onToggle: ((Boolean) -> Unit)? = null
+)
+
+@Composable
+private fun SettingsMenuGroup(
+    title: String,
+    items: List<SettingsMenuItem>,
+    onSelect: (Int) -> Unit
+) {
+    val p = LocalGlowPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = title,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = p.sky,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        Surface(
+            color = p.surface1,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column {
+                items.forEachIndexed { index, item ->
+                    SettingsMenuRow(item = item, onClick = { onSelect(item.index) })
+                    if (index < items.lastIndex) {
+                        Divider(
+                            color = p.borderSubtle,
+                            modifier = Modifier.padding(horizontal = 14.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsMenuRow(
+    item: SettingsMenuItem,
+    onClick: () -> Unit
+) {
+    val p = LocalGlowPalette.current
+    val hasToggle = item.toggleChecked != null && item.onToggle != null
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 72.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            color = p.surface2,
+            shape = CircleShape,
+            modifier = Modifier.size(40.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(item.icon, contentDescription = null, tint = p.sky, modifier = Modifier.size(20.dp))
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = p.textPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = item.value,
+            style = MaterialTheme.typography.bodySmall,
+            color = p.textMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 96.dp).padding(start = 8.dp)
+        )
+        if (hasToggle) {
+            Switch(
+                checked = item.toggleChecked ?: false,
+                onCheckedChange = item.onToggle,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+        } else {
+            Text(
+                text = "›",
+                fontSize = 22.sp,
+                color = p.textMuted,
+                modifier = Modifier.padding(start = 8.dp)
+            )
         }
     }
 }

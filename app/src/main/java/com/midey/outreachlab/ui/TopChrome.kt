@@ -29,9 +29,9 @@ import com.midey.outreachlab.ui.theme.LocalGlowPalette
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun StickyTopHeader(
+    screenTitle: String,
+    screenSubtitle: String,
     userName: String,
-    processedCount: Int,
-    totalCount: Int,
     isDarkMode: Boolean,
     dragUnlocked: Boolean,
     onToggleTheme: () -> Unit,
@@ -116,7 +116,7 @@ fun StickyTopHeader(
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Outreach Lab",
+                            text = screenTitle,
                             color = p.textPrimary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
@@ -124,7 +124,7 @@ fun StickyTopHeader(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "$processedCount / $totalCount processed",
+                            text = screenSubtitle,
                             color = p.textMuted,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 10.sp,

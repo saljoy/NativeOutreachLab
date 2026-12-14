@@ -1,3 +1,8 @@
 <resources>
-    <style name="Theme.NativeOutreachLab" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.NativeOutreachLab" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.NativeOutreachLab.PostSplash</item>
+    </style>
+    <style name="Theme.NativeOutreachLab.PostSplash" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -134,15 +135,17 @@ fun AnalyticsBoard(
 
             Spacer(Modifier.height(10.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 for (stat in dayStats) {
                     val bg = if (stat.isToday) p.sky.copy(alpha = 0.14f) else p.surface2
                     val border = if (stat.isToday) p.sky else p.borderSubtle
                     Column(
                         modifier = Modifier
-                            .weight(1f)
+                            .width(76.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(bg)
                             .border(1.dp, border, RoundedCornerShape(8.dp))

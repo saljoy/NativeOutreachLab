@@ -3,12 +3,15 @@ package com.midey.outreachlab.ui
 import android.app.Activity
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -22,9 +25,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.midey.outreachlab.data.RowState
@@ -39,9 +45,9 @@ import com.midey.outreachlab.utils.CrashRecoveryManager
 import com.midey.outreachlab.utils.VictoryCardRenderer
 
 private enum class MainDestination(val label: String) {
-    OUTREACH("Outreach"),
+    SEND("Send"),
+    QUEUE("Queue"),
     LEADS("Leads"),
-    AI("AI"),
     SETTINGS("Settings")
 }
 
@@ -68,6 +74,109 @@ private fun LeadTabSection(
                 fontSize = 14.sp
             )
             content()
+        }
+
+    }
+}
+
+@Composable
+private fun QueueScreenContent(vm: OutreachViewModel, state: WorkspaceUiState) {
+    LeadTabSection(title = "Queue & filters") {
+        QueueAndFiltersContent(vm = vm, state = state)
+    }
+
+    LeadTabSection(title = "Next lead") {
+        if (state.ownerConfig.useOwnerQueueInNormalMode && state.ownerEmails.isNotEmpty()) {
+            OwnerQueuePreviewSection(vm = vm, state = state)
+        } else {
+            NextRowPreviewSection(vm = vm, state = state)
+        }
+    }
+}
+
+@Composable
+private fun VirtualizedLeadList(state: WorkspaceUiState) {
+    val p = LocalGlowPalette.current
+    var query by remember { mutableStateOf("") }
+    val filteredRows = remember(query, state.allRows) {
+        val q = query.trim()
+        if (q.isEmpty()) state.allRows
+        else state.allRows.filter { row ->
+            "#${row.rowIndex}".contains(q, true) ||
+                row.data.values.any { it.contains(q, true) }
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Search leads") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            text = "${filteredRows.size} leads",
+            style = MaterialTheme.typography.bodySmall,
+            color = p.textMuted
+        )
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 180.dp, max = 430.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(filteredRows, key = { it.rowIndex }) { row ->
+                val primary = row.data.entries.firstOrNull { it.value.isNotBlank() }
+                val secondary = row.data.entries.drop(1).firstOrNull { it.value.isNotBlank() }
+                Surface(
+                    color = p.surface2,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            color = p.sky.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "#${row.rowIndex}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = p.sky
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = primary?.value?.ifBlank { "Lead #${row.rowIndex}" } ?: "Lead #${row.rowIndex}",
+                                color = p.textPrimary,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (secondary != null) {
+                                Text(
+                                    text = secondary.value,
+                                    color = p.textMuted,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -233,11 +342,18 @@ fun MainScreen(
 ) {
     val p = LocalGlowPalette.current
     val context = LocalContext.current
-    var selectedDestination by remember { mutableStateOf(MainDestination.OUTREACH) }
+    val haptic = LocalHapticFeedback.current
+    var selectedDestination by remember { mutableStateOf(MainDestination.SEND) }
+    var previousDestination by remember { mutableStateOf(MainDestination.SEND) }
     var settingsSectionToOpen by remember { mutableStateOf<Int?>(null) }
-    val outreachScrollState = rememberScrollState()
+    val sendScrollState = rememberScrollState()
+    val queueScrollState = rememberScrollState()
     val leadsScrollState = rememberScrollState()
-    val aiScrollState = rememberScrollState()
+    var showExitDialog by remember { mutableStateOf(false) }
+    val nextIdx = state.activeQueueIndices.firstOrNull()
+    val ownerPending = state.ownerEmails.values.firstOrNull { it.rowState == RowState.PENDING }
+    val ownerModeActive = (state.ownerConfig.useOwnerQueueInNormalMode || state.ownerConfig.useMovableSendQueue) && ownerPending != null
+    val limitBlocked = state.sendLimit.enabled && state.sendLimit.stopAtLimit && state.sendLimit.sentInBatch >= state.sendLimit.limitCount
 
     LaunchedEffect(Unit) {
         CrashRecoveryManager.markHealthyStartup(context)
@@ -257,8 +373,14 @@ fun MainScreen(
         if (state.confettiTrigger > 0) confettiActiveKey = state.confettiTrigger
     }
 
-    LaunchedEffect(state.aiPanelOpen) {
-        if (state.aiPanelOpen) selectedDestination = MainDestination.AI
+    BackHandler(enabled = selectedDestination == MainDestination.SEND && state.aiPanelOpen) {
+        vm.toggleAiOutreachPanel()
+    }
+    BackHandler(enabled = selectedDestination == MainDestination.SEND && !state.aiPanelOpen) {
+        showExitDialog = true
+    }
+    BackHandler(enabled = selectedDestination != MainDestination.SEND && settingsSectionToOpen == null) {
+        selectedDestination = previousDestination
     }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
@@ -293,15 +415,26 @@ fun MainScreen(
     ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 StickyTopHeader(
+                    screenTitle = when (selectedDestination) {
+                        MainDestination.SEND -> "Send"
+                        MainDestination.QUEUE -> "Queue"
+                        MainDestination.LEADS -> "Leads"
+                        MainDestination.SETTINGS -> "Settings"
+                    },
+                    screenSubtitle = when (selectedDestination) {
+                        MainDestination.SEND -> "Outreach Lab"
+                        MainDestination.QUEUE -> "${state.totalPendingCount} pending · ${state.totalProcessedCount} done"
+                        MainDestination.LEADS -> "${state.allRows.size} leads"
+                        MainDestination.SETTINGS -> "App preferences"
+                    },
                     userName = state.userName,
-                    processedCount = state.totalProcessedCount,
-                    totalCount = state.allRows.size,
                     isDarkMode = p.isDark,
                     dragUnlocked = state.dragSendUnlocked,
                     onToggleTheme = { vm.toggleDarkMode(p.isDark) },
                     onDoubleTapTheme = { vm.resetDragPosition() },
                     onDoubleTapTitle = { vm.toggleDragSendUnlocked() },
                     onOpenProfile = {
+                        previousDestination = selectedDestination
                         settingsSectionToOpen = 8
                         selectedDestination = MainDestination.SETTINGS
                     },
@@ -345,10 +478,10 @@ fun MainScreen(
                     )
                     else -> {
                         val scrollState = when (selectedDestination) {
-                            MainDestination.OUTREACH -> outreachScrollState
+                            MainDestination.SEND -> sendScrollState
+                            MainDestination.QUEUE -> queueScrollState
                             MainDestination.LEADS -> leadsScrollState
-                            MainDestination.AI -> aiScrollState
-                            MainDestination.SETTINGS -> outreachScrollState
+                            MainDestination.SETTINGS -> sendScrollState
                         }
                         Column(
                             modifier = Modifier
@@ -359,38 +492,49 @@ fun MainScreen(
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             when (selectedDestination) {
-                                MainDestination.OUTREACH -> {
-                                    if (state.layout.showGreetingHeader) {
-                                        GreetingBanner(
-                                            visible = state.greetingVisible,
-                                            greetingText = state.greetingText,
-                                            autoVanishSeconds = state.layout.greetingDurationSeconds,
-                                            onDismiss = { vm.dismissGreetingBanner() }
+                                MainDestination.SEND -> {
+                                    if (state.aiPanelOpen) {
+                                        AIOutreachPanel(
+                                            vm = vm,
+                                            state = state,
+                                            onClose = {
+                                                if (state.aiPanelOpen) vm.toggleAiOutreachPanel()
+                                            }
                                         )
-                                    }
-                                    if (state.layout.showSectionACard) {
-                                        SendConsoleCard(vm = vm, state = state, flattener = flattener)
-                                    }
-                                    if (state.ownerConfig.useOwnerQueueInNormalMode && state.ownerEmails.isNotEmpty()) {
-                                        OwnerQueuePreviewSection(vm = vm, state = state)
                                     } else {
-                                        NextRowPreviewSection(vm = vm, state = state)
-                                    }
-                                    if (state.layout.showWeeklyVictoryCard) {
-                                        WeeklyVictorySummarySection(
-                                            userName = state.userName,
-                                            analyticsTimestamps = state.analyticsTimestamps,
-                                            lifetimeTotal = state.lifetimeTierCount,
-                                            onOpenVictoryModal = { showVictoryModal = true }
-                                        )
-                                    }
-                                    if (state.layout.showLifetimeTierFooter) {
-                                        LifetimeTierFooter(
-                                            lifetimeTotal = state.lifetimeTierCount,
-                                            onCelebrate = { vm.triggerManualConfetti() }
-                                        )
+                                        if (state.layout.showGreetingHeader) {
+                                            GreetingBanner(
+                                                visible = state.greetingVisible,
+                                                greetingText = state.greetingText,
+                                                autoVanishSeconds = state.layout.greetingDurationSeconds,
+                                                onDismiss = { vm.dismissGreetingBanner() }
+                                            )
+                                        }
+                                        if (state.layout.showSectionACard) {
+                                            SendConsoleCard(vm = vm, state = state, flattener = flattener)
+                                        }
+                                        if (state.ownerConfig.useOwnerQueueInNormalMode && state.ownerEmails.isNotEmpty()) {
+                                            OwnerQueuePreviewSection(vm = vm, state = state)
+                                        } else {
+                                            NextRowPreviewSection(vm = vm, state = state)
+                                        }
+                                        if (state.layout.showWeeklyVictoryCard) {
+                                            WeeklyVictorySummarySection(
+                                                userName = state.userName,
+                                                analyticsTimestamps = state.analyticsTimestamps,
+                                                lifetimeTotal = state.lifetimeTierCount,
+                                                onOpenVictoryModal = { showVictoryModal = true }
+                                            )
+                                        }
+                                        if (state.layout.showLifetimeTierFooter) {
+                                            LifetimeTierFooter(
+                                                lifetimeTotal = state.lifetimeTierCount,
+                                                onCelebrate = { vm.triggerManualConfetti() }
+                                            )
+                                        }
                                     }
                                 }
+                                MainDestination.QUEUE -> QueueScreenContent(vm = vm, state = state)
                                 MainDestination.LEADS -> {
                                     if (state.layout.showAnalyticsBoard) {
                                         AnalyticsBoard(
@@ -409,21 +553,13 @@ fun MainScreen(
                                                 .onFailure { vm.showToast("Unable to open file picker: ${it.message}", isError = true) }
                                         })
                                     }
-                                    LeadTabSection(title = "Queue & Filters") {
-                                        QueueAndFiltersContent(vm = vm, state = state)
+                                    LeadTabSection(title = "Leads") {
+                                        VirtualizedLeadList(state = state)
                                     }
                                     LeadTabSection(title = "CSV Lookup") {
                                         LeadLookupContent(state = state, onToast = { vm.showToast(it) })
                                     }
                                 }
-                                MainDestination.AI -> AIOutreachPanel(
-                                    vm = vm,
-                                    state = state,
-                                    onClose = {
-                                        selectedDestination = MainDestination.OUTREACH
-                                        if (state.aiPanelOpen) vm.toggleAiOutreachPanel()
-                                    }
-                                )
                                 MainDestination.SETTINGS -> Unit
                             }
 
@@ -433,19 +569,58 @@ fun MainScreen(
                     }
                 }
 
+                if (selectedDestination == MainDestination.SEND) {
+                    Surface(
+                        color = p.surface1,
+                        tonalElevation = 3.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = {
+                                    if (ownerModeActive && ownerPending != null) vm.skipOwnerQueueEmail(ownerPending.email)
+                                    else if (nextIdx != null) vm.skipLead(nextIdx)
+                                    else vm.showToast("No lead in queue to skip")
+                                },
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) {
+                                Text("Skip")
+                            }
+                            Button(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    if (ownerModeActive && ownerPending != null) vm.sendOwnerQueueEmail(context, ownerPending)
+                                    else if (nextIdx != null) vm.sendCurrentLead(context, nextIdx)
+                                    else vm.showToast("Load a CSV lead list first")
+                                },
+                                enabled = (nextIdx != null || ownerModeActive) && (!limitBlocked || ownerModeActive),
+                                modifier = Modifier.weight(2f).height(48.dp)
+                            ) {
+                                Text("Send")
+                            }
+                        }
+                    }
+                }
+
                 NavigationBar(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
                     MainDestination.entries.forEach { destination ->
                         NavigationBarItem(
                             selected = selectedDestination == destination,
                             onClick = {
+                                if (selectedDestination != destination) previousDestination = selectedDestination
                                 selectedDestination = destination
                                 if (destination == MainDestination.SETTINGS) settingsSectionToOpen = null
                             },
                             icon = {
                                 val icon = when (destination) {
-                                    MainDestination.OUTREACH -> Icons.Default.MailOutline
+                                    MainDestination.SEND -> Icons.Default.MailOutline
+                                    MainDestination.QUEUE -> Icons.Default.Info
                                     MainDestination.LEADS -> Icons.Default.Search
-                                    MainDestination.AI -> Icons.Default.Info
                                     MainDestination.SETTINGS -> Icons.Default.Settings
                                 }
                                 Icon(icon, contentDescription = destination.label)
@@ -459,10 +634,6 @@ fun MainScreen(
 
             // Draggable Floating Send/Skip Overlay
             val showFloatingSend = state.dragSendUnlocked || state.hasCustomDragPos
-            val nextIdx = state.activeQueueIndices.firstOrNull()
-            val ownerPending = state.ownerEmails.values.firstOrNull { it.rowState == RowState.PENDING }
-            val ownerModeActive = (state.ownerConfig.useOwnerQueueInNormalMode || state.ownerConfig.useMovableSendQueue) && ownerPending != null
-            val limitBlocked = state.sendLimit.enabled && state.sendLimit.stopAtLimit && state.sendLimit.sentInBatch >= state.sendLimit.limitCount
             val floatSendColor = if (state.ownerConfig.keepSendColorInNormalMode || ownerModeActive) {
                 parseHexColorOrNull(state.ownerConfig.sendColorHex) ?: p.amber
             } else p.amber
@@ -514,6 +685,25 @@ fun MainScreen(
             initialName = state.userName,
             onDismiss = { vm.dismissNameModal() },
             onSaveName = { vm.saveUserName(it) }
+        )
+    }
+
+    if (showExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            containerColor = p.surface1,
+            title = { Text("Exit Outreach Lab?", color = p.textPrimary) },
+            text = { Text("Your workspace is saved on this device.", color = p.textMuted) },
+            confirmButton = {
+                Button(onClick = { (context as? Activity)?.finish() }) {
+                    Text("Exit")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitDialog = false }) {
+                    Text("Cancel")
+                }
+            }
         )
     }
 
