@@ -1042,7 +1042,8 @@ private fun DrawerLayoutSection(vm: OutreachViewModel, state: WorkspaceUiState) 
         }
         LayoutToggle("Weekly victory card", l.showWeeklyVictoryCard) { vm.updateLayoutConfig(l.copy(showWeeklyVictoryCard = it)) }
         LayoutToggle("Lifetime rank & tier footer", l.showLifetimeTierFooter) { vm.updateLayoutConfig(l.copy(showLifetimeTierFooter = it)) }
-        LayoutToggle("Analytics board", l.showAnalyticsBoard) { vm.updateLayoutConfig(l.copy(showAnalyticsBoard = it)) }
+        LayoutToggle("Analytics board on Send", l.showAnalyticsBoard) { vm.updateLayoutConfig(l.copy(showAnalyticsBoard = it)) }
+        LayoutToggle("AI visuals & controls", l.showAiControls) { vm.updateLayoutConfig(l.copy(showAiControls = it)) }
         LayoutToggle("Main Send Console card", l.showSectionACard) { vm.updateLayoutConfig(l.copy(showSectionACard = it)) }
         LayoutToggle("Upcoming leads preview", l.showUpcomingPreview) { vm.updateLayoutConfig(l.copy(showUpcomingPreview = it)) }
         LayoutToggle("Block: Subject & body", l.showBlockSubjectBody) { vm.updateLayoutConfig(l.copy(showBlockSubjectBody = it)) }

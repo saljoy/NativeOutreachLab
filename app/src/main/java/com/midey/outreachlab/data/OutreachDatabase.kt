@@ -24,7 +24,7 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
 
     companion object {
         private const val DB_NAME = "outreach_lab.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
 
         private const val T_CAMPAIGNS = "campaigns"
         private const val T_LEAD_ROWS = "lead_rows"
@@ -57,6 +57,7 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
                 queue_shuffle_seed INTEGER NOT NULL DEFAULT 1,
                 restrict_recipients INTEGER NOT NULL DEFAULT 0,
                 queue_search TEXT NOT NULL DEFAULT '',
+                start_from_filtered_queue INTEGER NOT NULL DEFAULT 1,
                 selected_domain_idx INTEGER
             )
             """.trimIndent()
@@ -124,6 +125,9 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
         if (oldVersion < 2 && newVersion >= 2) {
             DatabaseMigrationSql.upgradeFrom1To2().forEach(db::execSQL)
         }
+        if (oldVersion < 3 && newVersion >= 3) {
+            db.execSQL("ALTER TABLE campaigns ADD COLUMN start_from_filtered_queue INTEGER NOT NULL DEFAULT 1")
+        }
     }
 
     // ---------- Campaigns ----------
@@ -159,6 +163,7 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
             put("queue_shuffle_seed", campaign.queueShuffleSeed)
             put("restrict_recipients", if (campaign.restrictRecipientsToFilter) 1 else 0)
             put("queue_search", campaign.queueSearchPersisted)
+            put("start_from_filtered_queue", if (campaign.startFromFilteredQueue) 1 else 0)
             if (campaign.selectedDomainIdx != null) put("selected_domain_idx", campaign.selectedDomainIdx)
             else putNull("selected_domain_idx")
         }
@@ -583,6 +588,8 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
     private fun readCampaignCursor(c: android.database.Cursor): CampaignSnapshot {
         val domIdxCol = c.getColumnIndex("selected_domain_idx")
         val selectedDom = if (domIdxCol >= 0 && !c.isNull(domIdxCol)) c.getInt(domIdxCol) else null
+        val startFilteredCol = c.getColumnIndex("start_from_filtered_queue")
+        val startFiltered = if (startFilteredCol >= 0) c.getInt(startFilteredCol) == 1 else true
         return CampaignSnapshot(
             id = c.getString(c.getColumnIndexOrThrow("id")),
             name = c.getString(c.getColumnIndexOrThrow("name")),
@@ -604,6 +611,7 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
             queueShuffleSeed = c.getInt(c.getColumnIndexOrThrow("queue_shuffle_seed")),
             restrictRecipientsToFilter = c.getInt(c.getColumnIndexOrThrow("restrict_recipients")) == 1,
             queueSearchPersisted = c.getString(c.getColumnIndexOrThrow("queue_search")),
+            startFromFilteredQueue = startFiltered,
             selectedDomainIdx = selectedDom
         )
     }

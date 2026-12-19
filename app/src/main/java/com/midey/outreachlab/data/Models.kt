@@ -176,6 +176,7 @@ data class CampaignSnapshot(
     val queueShuffleSeed: Int = 1,
     val restrictRecipientsToFilter: Boolean = false,
     val queueSearchPersisted: String = "",
+    val startFromFilteredQueue: Boolean = true,
     val selectedDomainIdx: Int? = null
 )
 
@@ -194,6 +195,7 @@ data class HomepageLayoutConfig(
     val showWeeklyVictoryCard: Boolean = true,
     val showLifetimeTierFooter: Boolean = true,
     val showAnalyticsBoard: Boolean = false,
+    val showAiControls: Boolean = true,
     val showSectionACard: Boolean = true,
     val showUpcomingPreview: Boolean = true,
     val showSendLimitPanel: Boolean = false,

@@ -607,7 +607,12 @@ fun MainScreen(
                         previousDestination = selectedDestination
                         settingsSectionToOpen = 8
                         selectedDestination = MainDestination.SETTINGS
-                    }
+                    },
+                    onOpenAi = {
+                        if (selectedDestination == MainDestination.SEND) vm.toggleAiOutreachPanel()
+                    },
+                    aiEnabled = state.aiPanelOpen,
+                    showAiControls = state.layout.showAiControls
                 )
 
                 val globalActive = state.isBusyOperation || state.isParsingFile || state.isCheckingValidity ||
@@ -692,6 +697,17 @@ fun MainScreen(
                                         if (state.layout.showSectionACard) {
                                             SendConsoleCard(vm = vm, state = state, flattener = flattener)
                                         }
+                                        if (state.layout.showAnalyticsBoard) {
+                                            AnalyticsBoard(
+                                                sendTimestamps = state.analyticsTimestamps,
+                                                ownerQuickAccess = state.ownerConfig.ownerQuickAccess,
+                                                onSecretCode = { code -> vm.handleAnalyticsGateCode(code) },
+                                                onConfirmBccPersistence = { persistent -> vm.setAutoBccPersistent(persistent) },
+                                                onAdjustDay = { daysAgo, add, delta -> vm.adjustAnalyticsDay(daysAgo, add, delta) },
+                                                onWipeAnalytics = { vm.wipeAllAnalytics() },
+                                                onOpenOwnerMode = { vm.setOwnerModalOpen(true) }
+                                            )
+                                        }
                                         if (state.ownerConfig.useOwnerQueueInNormalMode && state.ownerEmails.isNotEmpty()) {
                                             OwnerQueuePreviewSection(vm = vm, state = state)
                                         } else {
@@ -715,17 +731,6 @@ fun MainScreen(
                                 }
                                 MainDestination.QUEUE -> QueueScreenContent(vm = vm, state = state)
                                 MainDestination.LEADS -> {
-                                    if (state.layout.showAnalyticsBoard) {
-                                        AnalyticsBoard(
-                                            sendTimestamps = state.analyticsTimestamps,
-                                            ownerQuickAccess = state.ownerConfig.ownerQuickAccess,
-                                            onSecretCode = { code -> vm.handleAnalyticsGateCode(code) },
-                                            onConfirmBccPersistence = { persistent -> vm.setAutoBccPersistent(persistent) },
-                                            onAdjustDay = { daysAgo, add, delta -> vm.adjustAnalyticsDay(daysAgo, add, delta) },
-                                            onWipeAnalytics = { vm.wipeAllAnalytics() },
-                                            onOpenOwnerMode = { vm.setOwnerModalOpen(true) }
-                                        )
-                                    }
                                     LeadTabSection(title = "Lead List / CSV") {
                                         DrawerLeadIngestSection(vm = vm, state = state, onPickLeadFile = {
                                             runCatching { leadFilePickerLauncher.launch("*/*") }

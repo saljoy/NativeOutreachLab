@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,7 +25,10 @@ fun StickyTopHeader(
     isDarkMode: Boolean,
     onToggleTheme: () -> Unit,
     onDoubleTapTitle: () -> Unit,
-    onOpenProfile: () -> Unit
+    onOpenProfile: () -> Unit,
+    onOpenAi: () -> Unit = {},
+    aiEnabled: Boolean = false,
+    showAiControls: Boolean = true
 ) {
     val p = LocalGlowPalette.current
     var overflowExpanded by remember { mutableStateOf(false) }
@@ -60,6 +64,15 @@ fun StickyTopHeader(
                 }
             },
             actions = {
+                if (screenTitle == "Send" && showAiControls) {
+                    IconButton(onClick = onOpenAi) {
+                        Icon(
+                            Icons.Default.AutoAwesome,
+                            contentDescription = if (aiEnabled) "Close AI Outreach" else "Open AI Outreach",
+                            tint = if (aiEnabled) p.amber else p.textPrimary
+                        )
+                    }
+                }
                 IconButton(onClick = onOpenProfile) {
                     Icon(Icons.Default.Person, contentDescription = "Profile")
                 }

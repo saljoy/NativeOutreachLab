@@ -125,6 +125,7 @@ class SettingsRepository(private val context: Context) {
             put("showWeeklyVictoryCard", c.showWeeklyVictoryCard)
             put("showLifetimeTierFooter", c.showLifetimeTierFooter)
             put("showAnalyticsBoard", c.showAnalyticsBoard)
+            put("showAiControls", c.showAiControls)
             put("showSectionACard", c.showSectionACard)
             put("showUpcomingPreview", c.showUpcomingPreview)
             put("showSendLimitPanel", c.showSendLimitPanel)
@@ -153,6 +154,7 @@ class SettingsRepository(private val context: Context) {
                     showWeeklyVictoryCard = o.optBoolean("showWeeklyVictoryCard", true),
                     showLifetimeTierFooter = o.optBoolean("showLifetimeTierFooter", true),
                     showAnalyticsBoard = o.optBoolean("showAnalyticsBoard", false),
+                    showAiControls = o.optBoolean("showAiControls", true),
                     showSectionACard = o.optBoolean("showSectionACard", true),
                     showUpcomingPreview = o.optBoolean("showUpcomingPreview", true),
                     showSendLimitPanel = o.optBoolean("showSendLimitPanel", false),

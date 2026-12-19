@@ -906,7 +906,25 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 val loaded = db.loadCampaignRowsLight(campId)
-                _state.update { it.copy(allRows = loaded, rowByIndex = emptyMap(), isParsingFile = false, parseProgressFraction = 1f) }
+                val updatedCampaign = _state.value.activeCampaign.copy(
+                    filters = emptyList(),
+                    filterStrictMode = false,
+                    queueSearchPersisted = ""
+                )
+                db.upsertCampaign(updatedCampaign)
+                _state.update {
+                    it.copy(
+                        activeCampaign = updatedCampaign,
+                        allRows = loaded,
+                        rowByIndex = emptyMap(),
+                        jumpToRow = null,
+                        startFromRow = null,
+                        hideContacted = false,
+                        hideInvalid = false,
+                        isParsingFile = false,
+                        parseProgressFraction = 1f
+                    )
+                }
                 recomputeQueue()
                 withContext(Dispatchers.Main) {
                     showToast("Loaded $totalCount leads from $fileName")
@@ -935,7 +953,25 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 db.replaceCampaignRows(campId, table.headers, table.rows, "email", "")
                 saveIngestedCampaignMetadata(table.headers, "email", "")
                 val loaded = db.loadCampaignRowsLight(campId)
-                _state.update { it.copy(allRows = loaded, rowByIndex = emptyMap(), isParsingFile = false, parseProgressFraction = 1f) }
+                val updatedCampaign = _state.value.activeCampaign.copy(
+                    filters = emptyList(),
+                    filterStrictMode = false,
+                    queueSearchPersisted = ""
+                )
+                db.upsertCampaign(updatedCampaign)
+                _state.update {
+                    it.copy(
+                        activeCampaign = updatedCampaign,
+                        allRows = loaded,
+                        rowByIndex = emptyMap(),
+                        jumpToRow = null,
+                        startFromRow = null,
+                        hideContacted = false,
+                        hideInvalid = false,
+                        isParsingFile = false,
+                        parseProgressFraction = 1f
+                    )
+                }
                 recomputeQueue()
                 showToast("Imported ${table.rows.size} pasted emails")
             } catch (t: Throwable) {
@@ -1254,11 +1290,26 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
             }
 
             val sortedIndices = baseList.sortedWith(comparator).map { it.first.rowIndex }
-            val finalActiveIndices = if (snapshot.jumpToRow != null) {
-                val jumpIdx = snapshot.jumpToRow
-                val jumped = sortedIndices.filter { it >= jumpIdx }
-                if (jumped.isNotEmpty()) jumped else sortedIndices
-            } else sortedIndices
+            val finalActiveIndices = when {
+                snapshot.startFromRow != null && camp.startFromFilteredQueue -> {
+                    val position = snapshot.startFromRow.coerceAtLeast(1)
+                    if (position > 1) sortedIndices.drop(position - 1) else sortedIndices
+                }
+                snapshot.startFromRow != null -> {
+                    val rowIdx = snapshot.startFromRow
+                    sortedIndices.filter { it >= rowIdx }
+                }
+                snapshot.jumpToRow != null && camp.startFromFilteredQueue -> {
+                    val position = snapshot.jumpToRow.coerceAtLeast(1)
+                    if (position > 1) sortedIndices.drop(position - 1) else sortedIndices
+                }
+                snapshot.jumpToRow != null -> {
+                    val jumpIdx = snapshot.jumpToRow
+                    val jumped = sortedIndices.filter { it >= jumpIdx }
+                    if (jumped.isNotEmpty()) jumped else sortedIndices
+                }
+                else -> sortedIndices
+            }
 
             val searchQ = camp.queueSearchPersisted.trim()
             val processedFiltered = candidateProcessed.filter { item ->
@@ -1461,24 +1512,18 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
             val st = _state.value
             val campId = st.activeCampaign.id
             db.updateRowStates(campId, listOf(rowIndex), RowState.SKIPPED)
-            val prevSummary = st.allRows.firstOrNull { it.rowIndex == rowIndex }
-            val wasPending = prevSummary?.state == RowState.PENDING
-            val updatedSummary = prevSummary?.copy(state = RowState.SKIPPED)
-            val needFullRecompute = st.jumpToRow != null
             val nextRows = withContext(Dispatchers.Default) {
-                st.allRows.map { if (it.rowIndex == rowIndex) updatedSummary ?: it.copy(state = RowState.SKIPPED) else it }
+                st.allRows.map { if (it.rowIndex == rowIndex) it.copy(state = RowState.SKIPPED) else it }
             }
-            val nextMap = st.rowByIndex - rowIndex
             _state.update { cur ->
                 cur.copy(
                     jumpToRow = null,
                     allRows = nextRows,
-                    rowByIndex = nextMap,
-                    activeQueueIndices = if (needFullRecompute) cur.activeQueueIndices else cur.activeQueueIndices.filterNot { it == rowIndex },
-                    totalPendingCount = if (wasPending) (cur.totalPendingCount - 1).coerceAtLeast(0) else cur.totalPendingCount
+                    activeQueueIndices = cur.activeQueueIndices.filterNot { it == rowIndex },
+                    totalPendingCount = (cur.totalPendingCount - 1).coerceAtLeast(0)
                 )
             }
-            if (needFullRecompute) recomputeQueue()
+            recomputeQueue()
         }
     }
 
@@ -1539,12 +1584,8 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
             domMap
         } else st.sentDomainHistory
 
-        val needFullRecompute = st.jumpToRow != null
         _state.update { cur ->
             val filteredActive = cur.activeQueueIndices.filterNot { it in idxSet }
-            val nextActive = if (!needFullRecompute && cur.queueViewFilter == QueueViewFilter.ALL && !cur.hideContacted) {
-                filteredActive + indices
-            } else filteredActive
             cur.copy(
                 jumpToRow = null,
                 sendCounter = nextCounter,
@@ -1556,7 +1597,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 sendLimit = cur.sendLimit.copy(sentInBatch = newBatchCount),
                 allRows = nextRows,
                 rowByIndex = nextMap,
-                activeQueueIndices = nextActive,
+                activeQueueIndices = filteredActive,
                 processedFilteredIndices = (cur.processedFilteredIndices + indices).distinct(),
                 totalPendingCount = (cur.totalPendingCount - pendingDelta).coerceAtLeast(0),
                 totalProcessedCount = cur.totalProcessedCount + sentCount,
@@ -1569,7 +1610,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         } else if (hitLimit) {
             showToast("Batch send limit reached ($newBatchCount / ${st.sendLimit.limitCount})")
         }
-        if (needFullRecompute) recomputeQueue()
+        recomputeQueue()
     }
 
     fun triggerManualConfetti() {

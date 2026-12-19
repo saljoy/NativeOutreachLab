@@ -1499,37 +1499,77 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
                 }
             }
 
-            // Separate, uncrowded rows for Jump & Start
-            var jumpTxt by remember(state.jumpToRow) { mutableStateOf(state.jumpToRow?.toString() ?: "") }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextField(
-                    value = jumpTxt,
-                    onValueChange = {
-                        jumpTxt = it.filter { c -> c.isDigit() }
-                        vm.setJumpToRow(jumpTxt.toIntOrNull())
-                    },
-                    label = { Text("Jump to row #") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                CompactOutlinedButton("Reset", onClick = { vm.setJumpToRow(null) })
-            }
-
-            var startTxt by remember(state.startFromRow) { mutableStateOf(state.startFromRow?.toString() ?: "") }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextField(
-                    value = startTxt,
-                    onValueChange = {
-                        startTxt = it.filter { c -> c.isDigit() }
-                        vm.setStartFromRow(startTxt.toIntOrNull())
-                    },
-                    label = { Text("Start from row #") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                CompactOutlinedButton("Clear", onClick = { vm.setStartFromRow(null) })
+            Surface(
+                color = p.surface2,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Start queue position",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.textPrimary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterPillButton(
+                            "Filtered leads",
+                            camp.startFromFilteredQueue,
+                            {
+                                vm.updateActiveCampaign { c -> c.copy(startFromFilteredQueue = true) }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterPillButton(
+                            "Whole CSV",
+                            !camp.startFromFilteredQueue,
+                            {
+                                vm.updateActiveCampaign { c -> c.copy(startFromFilteredQueue = false) }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    var startPosition by remember(state.startFromRow) {
+                        mutableStateOf(state.startFromRow?.toString().orEmpty())
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        TextField(
+                            value = startPosition,
+                            onValueChange = {
+                                startPosition = it.filter(Char::isDigit)
+                                vm.setStartFromRow(startPosition.toIntOrNull())
+                            },
+                            label = {
+                                Text(if (camp.startFromFilteredQueue) "Position in filtered queue" else "Row number in whole CSV")
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CompactOutlinedButton("Clear", onClick = {
+                            startPosition = ""
+                            vm.setStartFromRow(null)
+                        })
+                    }
+                    Text(
+                        text = if (camp.startFromFilteredQueue)
+                            "Position is counted after all current filters are applied."
+                        else
+                            "Position is counted using row numbers in the original CSV.",
+                        fontSize = 10.sp,
+                        color = p.textMuted
+                    )
+                }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
