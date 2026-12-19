@@ -327,7 +327,7 @@ private fun SettingsMenuPage(
             onToggle = vm::setNotificationsEnabled
         ),
         SettingsMenuItem(8, "Profile & lock", state.userName.ifBlank { "Set your name" }, Icons.Default.Person),
-        SettingsMenuItem(11, "AI provider & keys", state.activeProvider.label, Icons.Default.Settings),
+        SettingsMenuItem(11, "AI provider & keys", state.activeProvider.label, Icons.Default.Info),
         SettingsMenuItem(12, "Prompt settings", "AI prompts", Icons.Default.Info),
         SettingsMenuItem(13, "Appearance", state.appearance.themeMode.label, Icons.Default.Settings),
         SettingsMenuItem(14, "Homepage layout", "Card visibility", Icons.Default.Settings),

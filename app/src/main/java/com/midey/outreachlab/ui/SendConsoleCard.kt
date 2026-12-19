@@ -741,6 +741,12 @@ private fun ComposerBlock(
     var previewMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SubjectFieldBox(
+            vm = vm,
+            spintaxLoadingField = state.spintaxLoadingField,
+            activeProviderLabel = state.activeProvider.label
+        )
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -841,13 +847,6 @@ private fun ComposerBlock(
                 }
             }
         }
-
-        // Subject Field (isolated recomposition scope)
-        SubjectFieldBox(
-            vm = vm,
-            spintaxLoadingField = state.spintaxLoadingField,
-            activeProviderLabel = state.activeProvider.label
-        )
 
         // Plain-Text or Dual HTML Editor (isolated recomposition scopes)
         if (editorMode == "Edit") {
@@ -1424,6 +1423,80 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
                 if (state.validityEnabled) {
                     FilterPillButton("Hide invalid", state.hideInvalid, { vm.toggleHideInvalid() }, accent = p.error)
                 }
+                if (camp.targetEmailHeader.isNotBlank()) {
+                    val hideDigitEmails = camp.filters.any {
+                        it.header.equals(camp.targetEmailHeader, ignoreCase = true) &&
+                            it.matchType == MatchType.EMAIL_NOT_MIN_DIGITS &&
+                            (it.value.ifBlank { "2" }.toIntOrNull() ?: 2) >= 2
+                    }
+                    val hideRepeatedEmails = camp.filters.any {
+                        it.header.equals(camp.targetEmailHeader, ignoreCase = true) &&
+                            it.matchType == MatchType.EMAIL_CONSECUTIVE_LETTERS
+                    }
+                    val hideSuspiciousEmails = camp.filters.any {
+                        it.header.equals(camp.targetEmailHeader, ignoreCase = true) &&
+                            it.matchType == MatchType.EMAIL_NOT_SUSPICIOUS_LOCAL
+                    }
+                    FilterPillButton(
+                        "Hide emails with 2+ digits",
+                        hideDigitEmails,
+                        {
+                            val next = if (hideDigitEmails) {
+                                camp.filters.filterNot {
+                                    it.header.equals(camp.targetEmailHeader, ignoreCase = true) &&
+                                        it.matchType == MatchType.EMAIL_NOT_MIN_DIGITS
+                                }
+                            } else {
+                                camp.filters + FilterRule(
+                                    header = camp.targetEmailHeader,
+                                    matchType = MatchType.EMAIL_NOT_MIN_DIGITS,
+                                    value = "2"
+                                )
+                            }
+                            vm.updateActiveCampaign { c -> c.copy(filters = next) }
+                        },
+                        accent = p.amber
+                    )
+                    FilterPillButton(
+                        "Hide repeated letters",
+                        hideRepeatedEmails,
+                        {
+                            val next = if (hideRepeatedEmails) {
+                                camp.filters.filterNot {
+                                    it.header.equals(camp.targetEmailHeader, ignoreCase = true) &&
+                                        it.matchType == MatchType.EMAIL_NOT_CONSECUTIVE_LETTERS
+                                }
+                            } else {
+                                camp.filters + FilterRule(
+                                    header = camp.targetEmailHeader,
+                                    matchType = MatchType.EMAIL_NOT_CONSECUTIVE_LETTERS,
+                                    value = "3"
+                                )
+                            }
+                            vm.updateActiveCampaign { c -> c.copy(filters = next) }
+                        },
+                        accent = p.amber
+                    )
+                    FilterPillButton(
+                        "Hide suspicious emails",
+                        hideSuspiciousEmails,
+                        {
+                            val next = if (hideSuspiciousEmails) {
+                                camp.filters.filterNot {
+                                    it.header.equals(camp.targetEmailHeader, ignoreCase = true) &&
+                                        it.matchType == MatchType.EMAIL_NOT_SUSPICIOUS_LOCAL
+                                }
+                            } else {
+                                camp.filters + FilterRule(
+                                    header = camp.targetEmailHeader,
+                                    matchType = MatchType.EMAIL_NOT_SUSPICIOUS_LOCAL
+                                )
+                            }
+                            vm.updateActiveCampaign { c -> c.copy(filters = next) }
+                        },
+                        accent = p.error
+                    )
+                }
             }
 
             // Separate, uncrowded rows for Jump & Start
@@ -1518,6 +1591,7 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
                 FilterRuleRow(
                     rule = rule,
                     headers = camp.headers,
+                    emailHeader = camp.targetEmailHeader,
                     rowsData = rowMaps,
                     showCommons = state.layout.showFilterCommons,
                     onAnalyze = {
@@ -1717,6 +1791,7 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
 private fun FilterRuleRow(
     rule: FilterRule,
     headers: List<String>,
+    emailHeader: String,
     rowsData: List<Map<String, String>>,
     showCommons: Boolean,
     onAnalyze: () -> Unit,
@@ -1770,7 +1845,16 @@ private fun FilterRuleRow(
                         modifier = Modifier.fillMaxWidth()
                     )
                     DropdownMenu(expanded = matchOpen, onDismissRequest = { matchOpen = false }) {
-                        MatchType.entries.forEach { mt ->
+                        val availableTypes = if (rule.header.equals(emailHeader, ignoreCase = true)) {
+                            MatchType.entries
+                        } else {
+                            MatchType.entries.filter {
+                                it != MatchType.EMAIL_MIN_DIGITS &&
+                                    it != MatchType.EMAIL_CONSECUTIVE_LETTERS &&
+                                    it != MatchType.EMAIL_SUSPICIOUS_LOCAL
+                            }
+                        }
+                        availableTypes.forEach { mt ->
                             DropdownMenuItem(text = { Text(mt.label) }, onClick = { onUpdate(rule.copy(matchType = mt)); matchOpen = false })
                         }
                     }
@@ -1850,7 +1934,25 @@ private fun FilterRuleRow(
                     }
                 }
             }
-            if (rule.matchType != MatchType.IS_EMPTY && rule.matchType != MatchType.IS_NOT_EMPTY) {
+            if (rule.matchType == MatchType.EMAIL_MIN_DIGITS || rule.matchType == MatchType.EMAIL_NOT_MIN_DIGITS) {
+                TextField(
+                    value = rule.value.ifBlank { "2" },
+                    onValueChange = { onUpdate(rule.copy(value = it.filter(Char::isDigit).ifBlank { "2" }, values = emptyList())) },
+                    label = { Text("Minimum digits in email local-part") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else if (rule.matchType == MatchType.EMAIL_CONSECUTIVE_LETTERS || rule.matchType == MatchType.EMAIL_NOT_CONSECUTIVE_LETTERS) {
+                TextField(
+                    value = rule.value.ifBlank { "3" },
+                    onValueChange = { onUpdate(rule.copy(value = it.filter(Char::isDigit).ifBlank { "3" }, values = emptyList())) },
+                    label = { Text("Minimum consecutive repeated letters") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else if (rule.matchType != MatchType.IS_EMPTY && rule.matchType != MatchType.IS_NOT_EMPTY && rule.matchType != MatchType.EMAIL_SUSPICIOUS_LOCAL) {
                 TextField(
                     value = rule.value,
                     onValueChange = { onUpdate(rule.copy(value = it, values = emptyList())) },

@@ -1,6 +1,9 @@
 package com.midey.outreachlab.utils
 
 import android.content.Context
+import android.content.ContentValues
+import android.os.Environment
+import android.provider.MediaStore
 import android.os.Build
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -22,6 +25,46 @@ object CrashRecoveryManager {
     private const val KEY_LAST_STACK = "last_crash_stack"
     private const val KEY_STARTUP_STREAK = "startup_crash_streak"
     private const val KEY_APP_BOOT_TS = "app_boot_ts"
+
+    private fun writeCrashDiagnostic(context: Context, now: Long, summary: String, stackTrace: String) {
+        val reportName = "OutreachLab_crash_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(now))}.txt"
+        val packageInfo = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+        val report = buildString {
+            appendLine("NativeOutreachLab automatic crash diagnostics")
+            appendLine("Timestamp: ${formatTimestamp(now)}")
+            appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+            appendLine("App: ${packageInfo?.versionName ?: "unknown"} (${packageInfo?.longVersionCode ?: 0})")
+            appendLine()
+            appendLine(summary)
+            appendLine()
+            appendLine(stackTrace)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, reportName)
+                put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            uri?.let {
+                context.contentResolver.openOutputStream(it)?.use { out ->
+                    out.write(report.toByteArray(Charsets.UTF_8))
+                }
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                context.contentResolver.update(it, values, null, null)
+            }
+        } else {
+            runCatching {
+                val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                if (!downloads.exists()) downloads.mkdirs()
+                java.io.File(downloads, reportName).writeText(report)
+            }
+        }
+    }
 
     fun install(context: Context) {
         val appCtx = context.applicationContext
@@ -45,6 +88,7 @@ object CrashRecoveryManager {
                     .putString(KEY_LAST_STACK, sw.toString().take(12_000))
                     .putInt(KEY_STARTUP_STREAK, newStreak)
                     .commit()
+                writeCrashDiagnostic(context = appCtx, now = now, summary = header, stackTrace = sw.toString())
             }
             previousHandler?.uncaughtException(thread, throwable)
         }
