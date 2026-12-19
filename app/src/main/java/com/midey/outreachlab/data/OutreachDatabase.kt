@@ -10,11 +10,21 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
+object DatabaseMigrationSql {
+    fun upgradeFrom1To2(): List<String> = listOf(
+        "ALTER TABLE lead_rows ADD COLUMN email_text TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE lead_rows ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'",
+        "UPDATE lead_rows SET email_text = email_lower, status = row_state",
+        "CREATE INDEX IF NOT EXISTS idx_rows_campaign_status ON lead_rows (campaign_id, status, row_index)",
+        "CREATE INDEX IF NOT EXISTS idx_rows_campaign_email_text ON lead_rows (campaign_id, email_text)"
+    )
+}
+
 class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
 
     companion object {
         private const val DB_NAME = "outreach_lab.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
 
         private const val T_CAMPAIGNS = "campaigns"
         private const val T_LEAD_ROWS = "lead_rows"
@@ -61,6 +71,8 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
                 email_lower TEXT NOT NULL DEFAULT '',
                 domain_lower TEXT NOT NULL DEFAULT '',
                 validity_status TEXT NOT NULL DEFAULT 'unchecked',
+                email_text TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending',
                 PRIMARY KEY (campaign_id, row_index)
             )
             """.trimIndent()
@@ -68,6 +80,8 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_rows_campaign_state ON $T_LEAD_ROWS (campaign_id, row_state, row_index)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_rows_campaign_email ON $T_LEAD_ROWS (campaign_id, email_lower)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_rows_campaign_domain ON $T_LEAD_ROWS (campaign_id, domain_lower)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_rows_campaign_status ON $T_LEAD_ROWS (campaign_id, status, row_index)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_rows_campaign_email_text ON $T_LEAD_ROWS (campaign_id, email_text)")
 
         db.execSQL(
             """
@@ -106,7 +120,11 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2 && newVersion >= 2) {
+            DatabaseMigrationSql.upgradeFrom1To2().forEach(db::execSQL)
+        }
+    }
 
     // ---------- Campaigns ----------
 
@@ -174,7 +192,7 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
         try {
             db.delete(T_LEAD_ROWS, "campaign_id = ?", arrayOf(campaignId))
             val stmt = db.compileStatement(
-                "INSERT INTO $T_LEAD_ROWS (campaign_id, row_index, row_json, row_state, email_lower, domain_lower, validity_status) VALUES (?, ?, ?, 'pending', ?, ?, 'unchecked')"
+                "INSERT INTO $T_LEAD_ROWS (campaign_id, row_index, row_json, row_state, email_lower, domain_lower, validity_status, email_text, status) VALUES (?, ?, ?, 'pending', ?, ?, 'unchecked', ?, 'pending')"
             )
             val total = rows.size
             for (idx in rows.indices) {
@@ -193,6 +211,7 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
                 stmt.bindString(3, serializeRowMap(headers, row))
                 stmt.bindString(4, normEmail)
                 stmt.bindString(5, normDom)
+                stmt.bindString(6, normEmail)
                 stmt.executeInsert()
 
                 if (idx % 2000 == 0 && idx > 0) {
@@ -218,7 +237,7 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
         db.beginTransaction()
         try {
             val stmt = db.compileStatement(
-                "INSERT OR REPLACE INTO $T_LEAD_ROWS (campaign_id, row_index, row_json, row_state, email_lower, domain_lower, validity_status) VALUES (?, ?, ?, 'pending', ?, ?, 'unchecked')"
+                "INSERT OR REPLACE INTO $T_LEAD_ROWS (campaign_id, row_index, row_json, row_state, email_lower, domain_lower, validity_status, email_text, status) VALUES (?, ?, ?, 'pending', ?, ?, 'unchecked', ?, 'pending')"
             )
             batch.forEachIndexed { offset, row ->
                 val idx = startIndex + offset
@@ -236,6 +255,7 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
                 stmt.bindString(3, serializeRowMap(headers, row))
                 stmt.bindString(4, normEmail)
                 stmt.bindString(5, normDom)
+                stmt.bindString(6, normEmail)
                 stmt.executeInsert()
             }
             db.setTransactionSuccessful()
@@ -267,10 +287,46 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
                     val validity = c.getString(3) ?: "unchecked"
                     out.add(LeadRowItem(idx, data, state, validity))
                 }
+
             }
             if (fetched < pageSize) break
         }
         out
+    }
+
+    suspend fun loadCampaignRowsLight(campaignId: String): List<LeadSummary> = withContext(Dispatchers.IO) {
+        val out = mutableListOf<LeadSummary>()
+        readableDatabase.rawQuery(
+            "SELECT row_index, email_text, status, validity_status FROM $T_LEAD_ROWS WHERE campaign_id = ? ORDER BY row_index ASC",
+            arrayOf(campaignId)
+        ).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    LeadSummary(
+                        rowIndex = c.getInt(0),
+                        email = c.getString(1).orEmpty(),
+                        state = RowState.fromDb(c.getString(2)),
+                        validityStatus = c.getString(3).orEmpty().ifBlank { "unchecked" }
+                    )
+                )
+            }
+        }
+        out
+    }
+
+    suspend fun loadLeadRow(campaignId: String, rowIndex: Int): LeadRowItem? = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery(
+            "SELECT row_json, row_state, validity_status FROM $T_LEAD_ROWS WHERE campaign_id = ? AND row_index = ? LIMIT 1",
+            arrayOf(campaignId, rowIndex.toString())
+        ).use { c ->
+            if (!c.moveToFirst()) null
+            else LeadRowItem(
+                rowIndex = rowIndex,
+                data = deserializeRowMap(c.getString(0)),
+                state = RowState.fromDb(c.getString(1)),
+                validityStatus = c.getString(2).orEmpty().ifBlank { "unchecked" }
+            )
+        }
     }
 
     suspend fun getCampaignCounts(campaignId: String): Triple<Int, Int, Int> = withContext(Dispatchers.IO) {
@@ -300,13 +356,14 @@ class OutreachDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nu
         db.beginTransaction()
         try {
             val stmt = db.compileStatement(
-                "UPDATE $T_LEAD_ROWS SET row_state = ? WHERE campaign_id = ? AND row_index = ?"
+                "UPDATE $T_LEAD_ROWS SET row_state = ?, status = ? WHERE campaign_id = ? AND row_index = ?"
             )
             for (idx in indices) {
                 stmt.clearBindings()
                 stmt.bindString(1, state.dbValue)
-                stmt.bindString(2, campaignId)
-                stmt.bindLong(3, idx.toLong())
+                stmt.bindString(2, state.dbValue)
+                stmt.bindString(3, campaignId)
+                stmt.bindLong(4, idx.toLong())
                 stmt.executeUpdateDelete()
             }
             db.setTransactionSuccessful()

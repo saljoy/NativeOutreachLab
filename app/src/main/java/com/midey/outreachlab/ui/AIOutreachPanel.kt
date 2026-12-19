@@ -62,13 +62,16 @@ fun AIOutreachPanel(
         } else state.allRows
         val q = searchQuery.trim()
         val filtered = if (q.isEmpty()) base else base.filter { r ->
-            "#${r.rowIndex}".contains(q, true) || r.data.values.any { it.contains(q, true) }
+            "#${r.rowIndex}".contains(q, true) || r.email.contains(q, true)
         }
         filtered.take(200)
     }
 
-    val selectedRow = remember(selectedRowIndex, state.allRows) {
-        state.allRows.firstOrNull { it.rowIndex == selectedRowIndex }
+    LaunchedEffect(selectedRowIndex) {
+        selectedRowIndex?.let { vm.loadLeadRow(it) }
+    }
+    val selectedRow = remember(selectedRowIndex, state.rowByIndex) {
+        selectedRowIndex?.let { state.rowByIndex[it] }
     }
 
     GlowCard(glowColor = p.sky.copy(alpha = 0.5f)) {
@@ -121,9 +124,7 @@ fun AIOutreachPanel(
                     LazyColumn(contentPadding = PaddingValues(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(displayRows, key = { it.rowIndex }) { row ->
                             val isSel = row.rowIndex == selectedRowIndex
-                            val domVal = (row.data[camp.domainHeader] ?: "").ifBlank {
-                                row.data[camp.targetEmailHeader] ?: row.data.values.firstOrNull().orEmpty()
-                            }
+                            val domVal = row.email
                             val statusColor = when (row.state) {
                                 RowState.PROCESSED -> p.success
                                 RowState.SKIPPED -> p.amber

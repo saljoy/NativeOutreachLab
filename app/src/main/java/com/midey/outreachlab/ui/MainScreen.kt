@@ -140,10 +140,10 @@ private fun VirtualizedLeadList(vm: OutreachViewModel, state: WorkspaceUiState) 
     var selectedFilter by rememberSaveable { mutableStateOf("All") }
     var selectedRowIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var detailsOpen by rememberSaveable { mutableStateOf(false) }
-    val emailHeader = state.activeCampaign.targetEmailHeader
-    val duplicateEmails = remember(state.allRows, emailHeader) {
+    val duplicateEmails = remember(state.allRows) {
         state.allRows
-            .mapNotNull { it.data[emailHeader]?.trim()?.lowercase()?.takeIf(String::isNotBlank) }
+            .map { it.email.trim().lowercase() }
+            .filter { it.isNotBlank() }
             .groupingBy { it }
             .eachCount()
             .filterValues { it > 1 }
@@ -153,9 +153,7 @@ private fun VirtualizedLeadList(vm: OutreachViewModel, state: WorkspaceUiState) 
         state.allRows.count { it.validityStatus == ValidityStatus.VALID.dbValue }
     }
     val duplicateCount = remember(state.allRows, duplicateEmails) {
-        state.allRows.count { row ->
-            row.data[emailHeader]?.trim()?.lowercase() in duplicateEmails
-        }
+        state.allRows.count { it.email.trim().lowercase() in duplicateEmails }
     }
     val filteredRows by remember(query, selectedFilter, state.allRows, duplicateEmails) {
         derivedStateOf {
@@ -168,12 +166,12 @@ private fun VirtualizedLeadList(vm: OutreachViewModel, state: WorkspaceUiState) 
                     ValidityStatus.INVALID_DOMAIN.dbValue,
                     ValidityStatus.NO_MAIL_SERVER.dbValue
                 )
-                "Duplicates" -> row.data[emailHeader]?.trim()?.lowercase() in duplicateEmails
+                "Duplicates" -> row.email.trim().lowercase() in duplicateEmails
                 else -> true
             }
             val queryMatches = q.isEmpty() ||
                 "#${row.rowIndex}".contains(q, true) ||
-                row.data.values.any { it.contains(q, true) }
+                row.email.contains(q, true)
             statusMatches && queryMatches
         }
         }
@@ -223,8 +221,6 @@ private fun VirtualizedLeadList(vm: OutreachViewModel, state: WorkspaceUiState) 
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             items(filteredRows, key = { it.rowIndex }) { row ->
-                val primary = row.data.entries.firstOrNull { it.value.isNotBlank() }
-                val secondary = row.data.entries.drop(1).firstOrNull { it.value.isNotBlank() }
                 Surface(
                     color = p.surface2,
                     shape = RoundedCornerShape(12.dp),
@@ -258,75 +254,75 @@ private fun VirtualizedLeadList(vm: OutreachViewModel, state: WorkspaceUiState) 
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = primary?.value?.ifBlank { "Lead #${row.rowIndex}" } ?: "Lead #${row.rowIndex}",
+                                text = row.email.ifBlank { "Lead #${row.rowIndex}" },
                                 color = p.textPrimary,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (secondary != null) {
-                                Text(
-                                    text = secondary.value,
-                                    color = p.textMuted,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        val selectedRow = selectedRowIndex?.let { index ->
-                            state.allRows.firstOrNull { it.rowIndex == index }
-                        }
-                        if (detailsOpen && selectedRow != null) {
-                            ModalBottomSheet(
-                                onDismissRequest = { detailsOpen = false },
-                                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Text(
-                                        text = "Lead #${selectedRow.rowIndex}",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = p.textPrimary
-                                    )
-                                    selectedRow.data.entries.filter { it.value.isNotBlank() }.forEach { (column, value) ->
-                                        Surface(
-                                            color = p.surface2,
-                                            shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Column(modifier = Modifier.padding(12.dp)) {
-                                                Text(column, style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-                                                Text(value, style = MaterialTheme.typography.bodyMedium, color = p.textPrimary)
-                                            }
-                                        }
-                                    }
-                                    Button(
-                                        onClick = {
-                                            val details = selectedRow.data.entries
-                                                .filter { it.value.isNotBlank() }
-                                                .joinToString("\n") { (column, value) -> "$column: $value" }
-                                            EmailIntentHelper.copyPlainText(context, "Lead details", details)
-                                            vm.showToast("Lead details copied")
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text("Copy all")
-                                    }
-                                    Spacer(Modifier.height(16.dp))
-                                }
-                            }
+                            Text(
+                                text = "Row #${row.rowIndex}",
+                                color = p.textMuted,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
                 }
+            }
+
+        }
+    }
+
+    LaunchedEffect(selectedRowIndex) {
+        selectedRowIndex?.let { vm.loadLeadRow(it) }
+    }
+    val selectedRow = selectedRowIndex?.let { state.rowByIndex[it] }
+    if (detailsOpen && selectedRow != null) {
+        ModalBottomSheet(
+            onDismissRequest = { detailsOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Lead #${selectedRow.rowIndex}",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = p.textPrimary
+                )
+                selectedRow.data.entries.filter { it.value.isNotBlank() }.forEach { (column, value) ->
+                    Surface(
+                        color = p.surface2,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(column, style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                            Text(value, style = MaterialTheme.typography.bodyMedium, color = p.textPrimary)
+                        }
+                    }
+                }
+                Button(
+                    onClick = {
+                        val details = selectedRow.data.entries
+                            .filter { it.value.isNotBlank() }
+                            .joinToString("\n") { (column, value) -> "$column: $value" }
+                        EmailIntentHelper.copyPlainText(context, "Lead details", details)
+                        vm.showToast("Lead details copied")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Copy all")
+                }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
@@ -740,7 +736,7 @@ fun MainScreen(
                                         VirtualizedLeadList(vm = vm, state = state)
                                     }
                                     LeadTabSection(title = "CSV Lookup") {
-                                        LeadLookupContent(state = state, onToast = { vm.showToast(it) })
+                                        LeadLookupContent(vm = vm, state = state, onToast = { vm.showToast(it) })
                                     }
                                 }
                                 MainDestination.SETTINGS -> Unit

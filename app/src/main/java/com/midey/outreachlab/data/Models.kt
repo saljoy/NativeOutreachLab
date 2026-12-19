@@ -151,6 +151,14 @@ data class LeadRowItem(
 )
 
 @Immutable
+data class LeadSummary(
+    val rowIndex: Int,
+    val email: String,
+    val state: RowState,
+    val validityStatus: String
+)
+
+@Immutable
 data class CampaignSnapshot(
     val id: String = UUID.randomUUID().toString(),
     val name: String,

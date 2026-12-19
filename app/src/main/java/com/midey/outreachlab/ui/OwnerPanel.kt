@@ -68,7 +68,7 @@ fun OwnerModeModal(
     val entriesList = state.ownerEmails.values.toList()
     val emailH = state.activeCampaign.targetEmailHeader
     val csvEmails = remember(state.allRows, emailH) {
-        state.allRows.mapNotNull { it.data[emailH]?.trim()?.lowercase() }.toHashSet()
+        state.allRows.map { it.email.trim().lowercase() }.filter { it.isNotBlank() }.toHashSet()
     }
     val matchedCount = entriesList.count { it.email in csvEmails }
     val unmatchedEntries = entriesList.filter { it.email !in csvEmails }

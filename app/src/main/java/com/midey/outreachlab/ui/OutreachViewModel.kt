@@ -78,7 +78,7 @@ data class WorkspaceUiState(
 
     val campaigns: List<CampaignSnapshot> = emptyList(),
     val activeCampaign: CampaignSnapshot = CampaignSnapshot(id = "default", name = "Default Campaign"),
-    val allRows: List<LeadRowItem> = emptyList(),
+    val allRows: List<LeadSummary> = emptyList(),
     val rowByIndex: Map<Int, LeadRowItem> = emptyMap(),
     val queueViewFilter: QueueViewFilter = QueueViewFilter.ALL,
     val jumpToRow: Int? = null,
@@ -353,7 +353,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                         startupStatusText = "Loading leads for ${activeCamp.name}…"
                     )
                 }
-                val rows = db.loadCampaignRows(activeCamp.id)
+                val rows = db.loadCampaignRowsLight(activeCamp.id)
                 _state.update {
                     it.copy(
                         startupProgress = 0.78f,
@@ -364,7 +364,6 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 val analytics = analyticsDeferred.await()
                 val ownerEmails = ownerEmailsDeferred.await()
 
-                val rowMap = rows.associateBy { it.rowIndex }
                 _state.update { cur ->
                     cur.copy(
                         startupProgress = 0.90f,
@@ -372,7 +371,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                         campaigns = campaigns,
                         activeCampaign = activeCamp,
                         allRows = rows,
-                        rowByIndex = rowMap,
+                        rowByIndex = emptyMap(),
                         sentEmailHistory = sentEmails,
                         sentDomainHistory = sentDomains,
                         analyticsTimestamps = analytics,
@@ -906,9 +905,8 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                     saveIngestedCampaignMetadata(parsedHeaders, detectedEmailH, detectedDomainH)
                 }
 
-                val loaded = db.loadCampaignRows(campId)
-                val rowMap = loaded.associateBy { it.rowIndex }
-                _state.update { it.copy(allRows = loaded, rowByIndex = rowMap, isParsingFile = false, parseProgressFraction = 1f) }
+                val loaded = db.loadCampaignRowsLight(campId)
+                _state.update { it.copy(allRows = loaded, rowByIndex = emptyMap(), isParsingFile = false, parseProgressFraction = 1f) }
                 recomputeQueue()
                 withContext(Dispatchers.Main) {
                     showToast("Loaded $totalCount leads from $fileName")
@@ -936,9 +934,8 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 val campId = _state.value.activeCampaign.id
                 db.replaceCampaignRows(campId, table.headers, table.rows, "email", "")
                 saveIngestedCampaignMetadata(table.headers, "email", "")
-                val loaded = db.loadCampaignRows(campId)
-                val rowMap = loaded.associateBy { it.rowIndex }
-                _state.update { it.copy(allRows = loaded, rowByIndex = rowMap, isParsingFile = false, parseProgressFraction = 1f) }
+                val loaded = db.loadCampaignRowsLight(campId)
+                _state.update { it.copy(allRows = loaded, rowByIndex = emptyMap(), isParsingFile = false, parseProgressFraction = 1f) }
                 recomputeQueue()
                 showToast("Imported ${table.rows.size} pasted emails")
             } catch (t: Throwable) {
@@ -981,11 +978,10 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 val bumped = target.copy(lastOpenedAt = System.currentTimeMillis())
                 db.upsertCampaign(bumped)
                 startBusy("Loading leads…", 0.65f)
-                val rows = db.loadCampaignRows(bumped.id)
-                val rowMap = rows.associateBy { it.rowIndex }
+                val rows = db.loadCampaignRowsLight(bumped.id)
                 val camps = db.getAllCampaigns()
                 repo.edit { it[SettingsRepository.ACTIVE_CAMPAIGN_ID] = bumped.id }
-                _state.update { it.copy(activeCampaign = bumped, campaigns = camps, allRows = rows, rowByIndex = rowMap, jumpToRow = null, startFromRow = null) }
+                _state.update { it.copy(activeCampaign = bumped, campaigns = camps, allRows = rows, rowByIndex = emptyMap(), jumpToRow = null, startFromRow = null) }
                 recomputeQueue()
             } finally {
                 endBusy()
@@ -1047,10 +1043,9 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
                 db.deleteCampaign(current.id)
                 val remaining = db.getAllCampaigns()
                 val next = remaining.first()
-                val rows = db.loadCampaignRows(next.id)
-                val rowMap = rows.associateBy { it.rowIndex }
+                val rows = db.loadCampaignRowsLight(next.id)
                 repo.edit { it[SettingsRepository.ACTIVE_CAMPAIGN_ID] = next.id }
-                _state.update { it.copy(activeCampaign = next, campaigns = remaining, allRows = rows, rowByIndex = rowMap) }
+                _state.update { it.copy(activeCampaign = next, campaigns = remaining, allRows = rows, rowByIndex = emptyMap()) }
                 recomputeQueue()
                 showToast("Deleted \"${current.name}\"")
             } finally {
@@ -1135,6 +1130,17 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         return false
     }
 
+    fun isRowContacted(row: LeadSummary): Boolean {
+        val st = _state.value
+        if (!st.dedupeEnabled) return false
+        val addrs = LeadDeduplicator.splitAddresses(row.email)
+        if (addrs.any { st.sentEmailHistory.containsKey(it) }) return true
+        if (st.dedupeMatchDomains) {
+            if (addrs.any { st.sentDomainHistory.containsKey(LeadDeduplicator.extractDomain(it)) }) return true
+        }
+        return false
+    }
+
     fun contactedDaysAgoLabel(row: LeadRowItem): String? {
         val st = _state.value
         if (!st.dedupeEnabled) return null
@@ -1156,7 +1162,7 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         val snapshot = _state.value
         queueJob?.cancel()
         queueJob = viewModelScope.launch(Dispatchers.Default) {
-            val rows = snapshot.allRows
+            val rows = db.loadCampaignRows(snapshot.activeCampaign.id)
             val camp = snapshot.activeCampaign
             val rules = camp.filters.filter { it.header.isNotBlank() }
             val matchAll = camp.filterMatchMode == "all"
@@ -1272,6 +1278,19 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
             }
         }
     }
+
+    fun loadLeadRow(rowIndex: Int) {
+        viewModelScope.launch {
+            val campaignId = _state.value.activeCampaign.id
+            val row = db.loadLeadRow(campaignId, rowIndex) ?: return@launch
+            _state.update { cur ->
+                cur.copy(rowByIndex = cur.rowByIndex + (rowIndex to row))
+            }
+        }
+    }
+
+    suspend fun loadFullRows(): List<LeadRowItem> =
+        db.loadCampaignRows(_state.value.activeCampaign.id)
 
     // ---------- Sending, Skipping, Auto-BCC, Limits ----------
 
@@ -1442,16 +1461,14 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
             val st = _state.value
             val campId = st.activeCampaign.id
             db.updateRowStates(campId, listOf(rowIndex), RowState.SKIPPED)
-            val prevRow = st.rowByIndex[rowIndex]
-            val wasPending = prevRow?.state == RowState.PENDING
-            val updatedRow = prevRow?.copy(state = RowState.SKIPPED)
+            val prevSummary = st.allRows.firstOrNull { it.rowIndex == rowIndex }
+            val wasPending = prevSummary?.state == RowState.PENDING
+            val updatedSummary = prevSummary?.copy(state = RowState.SKIPPED)
             val needFullRecompute = st.jumpToRow != null
             val nextRows = withContext(Dispatchers.Default) {
-                st.allRows.map { if (it.rowIndex == rowIndex) updatedRow ?: it.copy(state = RowState.SKIPPED) else it }
+                st.allRows.map { if (it.rowIndex == rowIndex) updatedSummary ?: it.copy(state = RowState.SKIPPED) else it }
             }
-            val nextMap = if (updatedRow != null) {
-                st.rowByIndex + (rowIndex to updatedRow)
-            } else st.rowByIndex
+            val nextMap = st.rowByIndex - rowIndex
             _state.update { cur ->
                 cur.copy(
                     jumpToRow = null,
@@ -1494,16 +1511,17 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         repo.saveFastSendCounters(nextCounter, newTierCount, newBatchCount, nextSigIdx)
 
         val idxSet = indices.toSet()
+        val loadedRows = indices.mapNotNull { db.loadLeadRow(campId, it) }
         val (nextRows, nextMap, pendingDelta) = withContext(Dispatchers.Default) {
             var deltaPending = 0
-            val mutableMap = HashMap<Int, LeadRowItem>(st.rowByIndex)
+            val mutableMap = HashMap<Int, LeadRowItem>(loadedRows.associateBy { it.rowIndex })
             for (idx in indices) {
                 val curRow = mutableMap[idx] ?: continue
                 if (curRow.state == RowState.PENDING) deltaPending++
                 mutableMap[idx] = curRow.copy(state = RowState.PROCESSED)
             }
             val updatedList = st.allRows.map { row ->
-                if (row.rowIndex in idxSet) mutableMap[row.rowIndex] ?: row.copy(state = RowState.PROCESSED) else row
+                if (row.rowIndex in idxSet) row.copy(state = RowState.PROCESSED) else row
             }
             Triple(updatedList, mutableMap, deltaPending)
         }
@@ -1604,22 +1622,16 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
         val st = _state.value
         if (st.isPreparingSend) return
         val rows = st.allRows
-        val sampleRow = if (rows.isEmpty()) {
-            LeadRowItem(0, emptyMap())
-        } else if (forceRandomRow) {
-            rows[Random.nextInt(rows.size)]
-        } else {
-            st.rowByIndex[st.testSampleRowId] ?: rows.first()
-        }
-
-        val (subj, body) = resolveNextSubjectAndBodyForRow(sampleRow, toAddresses)
-        val (bccIndices, bccAddrs) = if (st.autoBcc.isVisible && st.autoBcc.testEnabled) {
-            pickBccLeads(null, LeadDeduplicator.splitAddresses(toAddresses))
-        } else emptyList<Int>() to emptyList()
-        val bccCsv = bccAddrs.joinToString(",")
-
-        _state.update { it.copy(isPreparingSend = true) }
         viewModelScope.launch {
+            val summary = if (rows.isEmpty()) null else if (forceRandomRow) rows[Random.nextInt(rows.size)] else rows.firstOrNull { it.rowIndex == st.testSampleRowId } ?: rows.first()
+            val sampleRow = summary?.let { db.loadLeadRow(st.activeCampaign.id, it.rowIndex) } ?: LeadRowItem(0, emptyMap())
+            val (subj, body) = resolveNextSubjectAndBodyForRow(sampleRow, toAddresses)
+            val (bccIndices, bccAddrs) = if (st.autoBcc.isVisible && st.autoBcc.testEnabled) {
+                pickBccLeads(null, LeadDeduplicator.splitAddresses(toAddresses))
+            } else emptyList<Int>() to emptyList()
+            val bccCsv = bccAddrs.joinToString(",")
+
+            _state.update { it.copy(isPreparingSend = true) }
             try {
                 if (st.htmlMode) {
                     val flattened = webViewHtmlFlattener?.invoke(body) ?: body
@@ -1857,15 +1869,16 @@ class OutreachViewModel(application: Application) : AndroidViewModel(application
     fun runAiSpamCheck() {
         val st = _state.value
         if (st.spamAiLoading) return
-        val row = st.rowByIndex[st.testSampleRowId] ?: st.allRows.firstOrNull()
-        val emailH = st.activeCampaign.targetEmailHeader
-        val toAddr = row?.data?.get(emailH) ?: "lead@example.com"
-        val (subj, body) = if (row != null) resolveNextSubjectAndBodyForRow(row, toAddr) else subjectField.value.text to plainBodyField.value.text
-        val plainBody = if (st.htmlMode) TemplateEngine.htmlToPlainText(body) else body
-        val prompt = st.prompts.spamCheck.replace("[EMAIL_TEXT]", "Subject: $subj\n\n$plainBody")
-
-        _state.update { it.copy(spamAiLoading = true, spamAiActionLabel = "Running ${st.activeProvider.label} spam check…") }
         viewModelScope.launch {
+            val summary = st.allRows.firstOrNull { it.rowIndex == st.testSampleRowId } ?: st.allRows.firstOrNull()
+            val row = summary?.let { db.loadLeadRow(st.activeCampaign.id, it.rowIndex) }
+            val emailH = st.activeCampaign.targetEmailHeader
+            val toAddr = row?.data?.get(emailH) ?: "lead@example.com"
+            val (subj, body) = if (row != null) resolveNextSubjectAndBodyForRow(row, toAddr) else subjectField.value.text to plainBodyField.value.text
+            val plainBody = if (st.htmlMode) TemplateEngine.htmlToPlainText(body) else body
+            val prompt = st.prompts.spamCheck.replace("[EMAIL_TEXT]", "Subject: $subj\n\n$plainBody")
+
+            _state.update { it.copy(spamAiLoading = true, spamAiActionLabel = "Running ${st.activeProvider.label} spam check…") }
             try {
                 val cfg = st.providerConfigs[st.activeProvider] ?: ProviderConfig()
                 val res = AiClients.generateWithRotation(st.activeProvider, cfg.keys, cfg.selectedModel, prompt)
@@ -2103,7 +2116,7 @@ $curBody"""
                 val skipSet = toSkip.toSet()
                 _state.update { cur ->
                     val updated = cur.allRows.map { if (it.rowIndex in skipSet) it.copy(state = RowState.SKIPPED) else it }
-                    cur.copy(allRows = updated, rowByIndex = updated.associateBy { it.rowIndex })
+                    cur.copy(allRows = updated, rowByIndex = emptyMap())
                 }
                 recomputeQueue()
                 showToast("Skipped ${toSkip.size} contacted leads")
@@ -2140,7 +2153,7 @@ $curBody"""
             return
         }
         val targets = st.allRows.filter { it.state == RowState.PENDING }.mapNotNull { row ->
-            val e = LeadDeduplicator.splitAddresses(row.data[emailH] ?: "").firstOrNull()
+            val e = LeadDeduplicator.splitAddresses(row.email).firstOrNull()
             if (e != null) row.rowIndex to e else null
         }
         if (targets.isEmpty()) {
@@ -2164,7 +2177,7 @@ $curBody"""
                         cur.copy(
                             validityProgress = "$done / $total",
                             allRows = updated,
-                            rowByIndex = updated.associateBy { it.rowIndex }
+                            rowByIndex = emptyMap()
                         )
                     }
                 },
@@ -2353,7 +2366,7 @@ $curBody"""
                     sentHistoryEmails = historyTriples,
                     activeCampaignName = st.activeCampaign.name,
                     activeHeaders = st.activeCampaign.headers,
-                    activeRows = st.allRows.map { it.data }
+                    activeRows = db.loadCampaignRows(st.activeCampaign.id).map { it.data }
                 )
                 startBusy("Writing backup file (${st.allRows.size} leads)…", 0.7f)
                 getApplication<Application>().contentResolver.openOutputStream(uri)?.use {

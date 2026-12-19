@@ -191,7 +191,7 @@ private fun SettingsDetailScreen(
                     Divider(color = p.borderSubtle)
                     DrawerTemplatesSection(vm, state)
                 }
-                5 -> LeadLookupContent(state = state, onToast = { vm.showToast(it) })
+                5 -> LeadLookupContent(vm = vm, state = state, onToast = { vm.showToast(it) })
                 6 -> {
                     val subTxt = vm.subjectField.collectAsState().value.text
                     val bodyTxt = if (state.htmlMode) {
@@ -1185,7 +1185,7 @@ private fun DrawerSplitCsvSection(vm: OutreachViewModel, state: WorkspaceUiState
             cancelFlag = false
             scope.launch(Dispatchers.IO) {
                 val headers = state.activeCampaign.headers
-                val rows = state.allRows.map { it.data }
+                val rows = vm.loadFullRows().map { it.data }
                 if (rows.isEmpty()) {
                     withContext(Dispatchers.Main) { vm.showToast("Load a lead list first", isError = true) }
                     return@launch

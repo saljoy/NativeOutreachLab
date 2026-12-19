@@ -47,6 +47,7 @@ import com.midey.outreachlab.ui.components.GlowSkeletonBox
 import com.midey.outreachlab.ui.components.MonoBadge
 import com.midey.outreachlab.ui.theme.LocalGlowPalette
 import com.midey.outreachlab.utils.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -314,7 +315,7 @@ internal fun CampaignSwitcherBar(vm: OutreachViewModel, state: WorkspaceUiState)
 }
 
 @Composable
-internal fun LeadLookupContent(state: WorkspaceUiState, onToast: (String) -> Unit) {
+internal fun LeadLookupContent(vm: OutreachViewModel, state: WorkspaceUiState, onToast: (String) -> Unit) {
     val p = LocalGlowPalette.current
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -326,7 +327,7 @@ internal fun LeadLookupContent(state: WorkspaceUiState, onToast: (String) -> Uni
         val q = submittedQuery.trim()
         if (q.isEmpty()) emptyList()
         else state.allRows.filter { row ->
-            row.data.values.any { v -> v.contains(q, ignoreCase = true) }
+            row.email.contains(q, ignoreCase = true)
         }.take(25)
     }
 
@@ -352,6 +353,8 @@ internal fun LeadLookupContent(state: WorkspaceUiState, onToast: (String) -> Uni
             Text("${matches.size} match(es)", fontFamily = FontFamily.SansSerif, fontSize = 10.sp, color = p.textMuted)
         }
         matches.forEach { row ->
+            LaunchedEffect(row.rowIndex) { vm.loadLeadRow(row.rowIndex) }
+            val fullRow = state.rowByIndex[row.rowIndex]
             Surface(
                 color = p.surface1,
                 shape = RoundedCornerShape(8.dp),
@@ -366,9 +369,10 @@ internal fun LeadLookupContent(state: WorkspaceUiState, onToast: (String) -> Uni
                         Text("Row #${row.rowIndex}", fontFamily = FontFamily.SansSerif, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.sky)
                         TextButton(
                             onClick = {
-                                val details = row.data.entries
-                                    .filter { it.value.isNotBlank() }
-                                    .joinToString("\n") { (col, valStr) -> "$col: $valStr" }
+                                val details = fullRow?.data?.entries
+                                    ?.filter { it.value.isNotBlank() }
+                                    ?.joinToString("\n") { (col, valStr) -> "$col: $valStr" }
+                                    ?: row.email
                                 EmailIntentHelper.copyPlainText(context, "Lead details", details)
                                 copiedRowKey = "${row.rowIndex}"
                                 onToast("Copied all lead details")
@@ -378,7 +382,11 @@ internal fun LeadLookupContent(state: WorkspaceUiState, onToast: (String) -> Uni
                             Text(if (copiedRowKey == "${row.rowIndex}") "✓ Copied" else "Copy all", fontSize = 11.sp)
                         }
                     }
-                    row.data.entries.filter { it.value.isNotBlank() }.forEach { (col, valStr) ->
+                    val entries = fullRow?.data?.entries?.filter { it.value.isNotBlank() }.orEmpty()
+                    if (entries.isEmpty()) {
+                        Text("Email: ${row.email}", fontSize = 11.sp, color = p.textPrimary)
+                    }
+                    entries.forEach { (col, valStr) ->
                         val key = "${row.rowIndex}:$col"
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp, horizontal = 4.dp),
@@ -631,6 +639,17 @@ internal fun SpamLinkHealthContent(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+private fun rememberLoadedSampleRow(vm: OutreachViewModel, state: WorkspaceUiState): LeadRowItem? {
+    val summary = state.allRows.firstOrNull { it.rowIndex == state.testSampleRowId }
+        ?: state.allRows.firstOrNull()
+    LaunchedEffect(summary?.rowIndex) {
+        summary?.rowIndex?.let { vm.loadLeadRow(it) }
+    }
+    return summary?.rowIndex?.let { state.rowByIndex[it] }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun MailtoLengthIndicator(
     vm: OutreachViewModel,
     state: WorkspaceUiState
@@ -660,7 +679,7 @@ private fun MailtoLengthIndicator(
         debouncedSubject = rawSubject.text
         debouncedBody = rawBody.text
     }
-    val sampleRow = state.rowByIndex[state.testSampleRowId] ?: state.allRows.firstOrNull()
+    val sampleRow = rememberLoadedSampleRow(vm, state)
     val emailH = state.activeCampaign.targetEmailHeader
     val sampleTo = sampleRow?.data?.get(emailH) ?: "lead@example.com"
     val mailtoLen = remember(
@@ -709,7 +728,7 @@ private fun ComposerBlock(
 ) {
     val p = LocalGlowPalette.current
     val camp = state.activeCampaign
-    val sampleRow = state.rowByIndex[state.testSampleRowId] ?: state.allRows.firstOrNull()
+    val sampleRow = rememberLoadedSampleRow(vm, state)
     val emailH = camp.targetEmailHeader
     val sampleEmail = sampleRow?.data?.get(emailH) ?: ""
     val derivedEmailName = TemplateEngine.deriveEmailName(sampleEmail, state.dropTwoLetterParts)
@@ -1163,7 +1182,7 @@ private fun LiveHtmlPreviewBlock(
             }
         }
 
-        val sampleRow = state.rowByIndex[state.testSampleRowId] ?: state.allRows.firstOrNull()
+        val sampleRow = rememberLoadedSampleRow(vm, state)
         val sampleEmail = sampleRow?.data?.get(state.activeCampaign.targetEmailHeader) ?: ""
         val rendered = remember(debouncedHtmlCode, sampleRow, state.sendCounter, state.dropTwoLetterParts, state.activeCampaign.filters, state.normalSignatures) {
             val base = TemplateEngine.autoFormatHtml(
@@ -1281,7 +1300,7 @@ internal fun TestSandboxContent(vm: OutreachViewModel, state: WorkspaceUiState) 
     val context = LocalContext.current
 
     val recipients = TemplateEngine.extractPastedEmails(state.testRecipientText)
-    val sampleRow = state.rowByIndex[state.testSampleRowId] ?: state.allRows.firstOrNull()
+    val sampleRow = rememberLoadedSampleRow(vm, state)
     val firstAddr = recipients.firstOrNull() ?: "test@example.com"
     val (subjPreview, bodyPreview) = if (sampleRow != null) vm.resolveNextSubjectAndBodyForRow(sampleRow, firstAddr)
     else vm.subjectField.collectAsState().value.text to vm.plainBodyField.collectAsState().value.text
@@ -1386,6 +1405,8 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
     var processedSearch by rememberSaveable { mutableStateOf("") }
     var presetNameInput by remember { mutableStateOf("") }
     var columnAnalysis by remember { mutableStateOf<ColumnAnalysisResult?>(null) }
+    var rowMaps by remember { mutableStateOf<List<Map<String, String>>>(emptyList()) }
+    val scope = rememberCoroutineScope()
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FlowRow(
@@ -1493,7 +1514,6 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
                 }
             }
 
-            val rowMaps = remember(state.allRows) { state.allRows.map { it.data } }
             camp.filters.forEachIndexed { idx, rule ->
                 FilterRuleRow(
                     rule = rule,
@@ -1502,7 +1522,11 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
                     showCommons = state.layout.showFilterCommons,
                     onAnalyze = {
                         if (rule.header.isNotBlank()) {
-                            columnAnalysis = ColumnAnalytics.analyze(rowMaps, rule.header)
+                            scope.launch(Dispatchers.IO) {
+                                val loadedRows = vm.loadFullRows().map { it.data }
+                                rowMaps = loadedRows
+                                columnAnalysis = ColumnAnalytics.analyze(loadedRows, rule.header)
+                            }
                         }
                     },
                     onUpdate = { updatedRule ->
@@ -1573,17 +1597,22 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
                     statusMatches && (
                         "#${r.rowIndex}".contains(q, true) ||
                         r.rowIndex.toString() == q ||
-                        (r.data[emailH] ?: "").contains(q, true) ||
-                        r.data.values.any { it.contains(q, true) }
+                        r.email.contains(q, true)
                     )
                 }.take(50)
             }
             if (found.isNotEmpty()) {
                 val top = found.first()
+                LaunchedEffect(top.rowIndex) { vm.loadLeadRow(top.rowIndex) }
+                val topFullRow = state.rowByIndex[top.rowIndex]
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("${found.size} matches", fontSize = 11.sp, color = p.textMuted)
                     TextButton(onClick = {
-                        val details = top.data.entries.filter { it.value.isNotBlank() }.mapIndexed { i, e -> "${i + 1}. ${e.key}: ${e.value}" }.joinToString("\n")
+                        val details = topFullRow?.data?.entries
+                            ?.filter { it.value.isNotBlank() }
+                            ?.mapIndexed { i, e -> "${i + 1}. ${e.key}: ${e.value}" }
+                            ?.joinToString("\n")
+                            ?: top.email
                         EmailIntentHelper.copyPlainText(context, "Lead Details", details)
                         vm.showToast("Copied details for #${top.rowIndex}")
                     }) {
@@ -1603,7 +1632,7 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "#${r.rowIndex} · ${r.data[emailH] ?: r.data.values.firstOrNull().orEmpty()}",
+                                    text = "#${r.rowIndex} · ${r.email}",
                                     fontSize = 11.sp,
                                     color = p.textPrimary,
                                     modifier = Modifier.weight(1f),
@@ -1639,7 +1668,7 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
         val processedItems = remember(processedSearch, state.allRows) {
             val q = processedSearch.trim()
             state.allRows.filter { r ->
-                r.state == RowState.PROCESSED && (q.isEmpty() || "#${r.rowIndex}".contains(q, true) || r.data.values.any { it.contains(q, true) })
+                r.state == RowState.PROCESSED && (q.isEmpty() || "#${r.rowIndex}".contains(q, true) || r.email.contains(q, true))
             }
         }
         Surface(
@@ -1663,7 +1692,7 @@ internal fun QueueAndFiltersContent(vm: OutreachViewModel, state: WorkspaceUiSta
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "#${r.rowIndex} · ${r.data[camp.targetEmailHeader] ?: r.data.values.firstOrNull().orEmpty()}",
+                            text = "#${r.rowIndex} · ${r.email}",
                             fontSize = 12.sp,
                             color = p.textPrimary,
                             modifier = Modifier.weight(1f).padding(end = 6.dp),
